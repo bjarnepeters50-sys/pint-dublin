@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <header>
@@ -68,8 +68,46 @@
       <ul id="hallList"></ul>
     </section>
 
+    <section class="page" data-page="profile" hidden>
+      <div class="cover">
+        <img id="cover" alt="" hidden>
+        <button type="button" class="round" data-view="settings" aria-label="Einstellungen">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 5.5V2.5M12 18.5v3M5.5 12h-3M18.5 12h3M7.4 7.4 5.3 5.3M16.6 16.6l2.1 2.1M16.6 7.4l2.1-2.1M7.4 16.6l-2.1 2.1"/></svg>
+        </button>
+      </div>
+      <div class="who">
+        <div id="avatar" class="avatar"></div>
+        <h2 id="profileName"></h2>
+        <button id="profileEdit" type="button"></button>
+      </div>
+
+      <div class="card rank">
+        <p class="meta">Dein Rang</p>
+        <p id="rankName"></p>
+        <progress id="rankBar" aria-labelledby="rankNext"></progress>
+        <p id="rankNext" class="meta"></p>
+        <details>
+          <summary>Alle Ränge</summary>
+          <ol id="rankList"></ol>
+        </details>
+      </div>
+
+      <div class="tiles">
+        <div class="card"><b id="tilePints"></b>Pints</div>
+        <div class="card"><b id="tilePubs"></b>Pubs</div>
+        <div class="card"><b id="tileHall"></b>Hall of Fame</div>
+        <div class="card"><b id="tileStars"></b>Ø Sterne</div>
+      </div>
+      <dl id="facts" class="card"></dl>
+    </section>
+
     <section class="page" data-page="settings" hidden>
-      <h2>Einstellungen</h2>
+      <div class="back">
+        <button type="button" class="round" data-view="profile" aria-label="Zurück zum Profil">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>
+        </button>
+        <h2>Einstellungen</h2>
+      </div>
       <form id="settingsForm">
         <h3>Beim Start anzeigen</h3>
         <label class="field">Bier
@@ -91,7 +129,7 @@
         <p id="settingsMsg" role="status"></p>
       </form>
       <h3>Sicherung</h3>
-      <p class="meta">Besuche, Preise und Hall of Fame liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</p>
+      <p class="meta">Profil, Besuche, Preise und Hall of Fame liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</p>
       <div class="backup">
         <button id="backupSave" type="button">Sicherung speichern</button>
         <button id="backupLoad" type="button">Sicherung laden</button>
@@ -121,9 +159,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5c0 3 1.2 5 3.8 5M17 6h3.5c0 3-1.2 5-3.8 5M12 15v5M8 20h8"/></svg>
       Hall of Fame
     </button>
-    <button type="button" data-view="settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>
-      Einstellungen
+    <button type="button" data-view="profile">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6.5 8-6.5s8 2.5 8 6.5"/></svg>
+      Profil
     </button>
   </nav>
 
@@ -137,6 +175,12 @@
 </label>
       <form id="visitForm" hidden>
         <label class="rating">Besucht am <input type="date" id="visitDate"></label>
+        <div class="rating"><span>Getrunkene Pints</span><span class="counter">
+          <button type="button" id="pintLess" aria-label="Ein Pint weniger">−</button>
+          <output id="pintCount"></output>
+          <button type="button" id="pintMore" aria-label="Ein Pint mehr">+</button>
+        </span></div>
+        <p id="pintRank" class="meta"></p>
         <div id="ratings"></div>
         <p id="total"></p>
         <textarea id="visitNote" rows="3" maxlength="500" placeholder="Notiz: Wie war der Abend?" aria-label="Notiz zum Besuch"></textarea>
@@ -182,9 +226,27 @@
     </form>
   </dialog>
 
+  <dialog id="profileDialog" aria-labelledby="profileTitle">
+    <h2 id="profileTitle">Dein Profil</h2>
+    <form id="profileForm">
+      <div class="who">
+        <div id="profilePreview" class="avatar"></div>
+        <button type="button" id="profilePick">Foto auswählen</button>
+        <button type="button" id="profileNoPhoto" hidden>Foto entfernen</button>
+      </div>
+      <input type="file" id="profilePhoto" accept="image/*" hidden>
+      <label class="field">Nutzername
+        <input type="text" id="profileInput" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" placeholder="@guinnessfan">
+      </label>
+      <p id="profileError" role="alert"></p>
+      <button type="submit" class="primary">Speichern</button>
+      <button type="button" id="profileCancel">Abbrechen</button>
+    </form>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

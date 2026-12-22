@@ -3,6 +3,18 @@
 const STORE = "pintkarte.own.v1";
 const VISITS = "pintkarte.visits.v1";
 const SETTINGS = "pintkarte.settings.v1";
+const PROFILE = "pintkarte.profile.v1";
+/* Ränge: ab so vielen Pints insgesamt */
+const RANKS = [
+  [0, "Wassertrinker"],
+  [1, "Schaumschnupperer"],
+  [5, "Tresenlehrling"],
+  [10, "Thekengeselle"],
+  [20, "Guinness-Gelehrter"],
+  [35, "Zapfmeister"],
+  [50, "Großmeister des Gerstensafts"],
+  [75, "Kneipenlegende"],
+];
 const CATEGORIES = [
   ["mood", "Stimmung"],
   ["pint", "Pint-Qualität"],
@@ -17,6 +29,10 @@ const MAX_PRICES = 2000;
 const MAX_VISITS = 1000;
 const MAX_HALL = 500;
 const MAX_PHOTO_CHARS = 2_000_000;
+const MAX_AVATAR_CHARS = 300_000;
+const MAX_PINTS = 99; // pro Pub
+const JPEG_URL = /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/;
+const USERNAME = /^[\p{L}\p{N}._-]{2,20}$/u;
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -33,8 +49,9 @@ const today = () => {
 
 let own = cleanPrices(load(STORE, []));
 /* Ein kaputtes Datum kostet beim Laden nicht den ganzen Besuch, er bekommt das heutige */
-let visits = cleanVisits(load(VISITS, {}), today()); // { pubId: { date, ratings: {mood: 4, ...}, note } }
+let visits = cleanVisits(load(VISITS, {}), today()); // { pubId: { date, ratings: {mood: 4, ...}, note, pints } }
 let settings = cleanSettings(load(SETTINGS, {})); // { mode, sort, good, mid }
+let profile = cleanProfile(load(PROFILE, {})); // { name, photo }
 let hall = []; // [{ id, pub, date, text, photo }], kommt aus der IndexedDB
 let view = "map";
 let mode = settings.mode;
@@ -76,7 +93,9 @@ function cleanVisits(data, fallbackDate) {
     if (!date) return;
     const ratings = {};
     CATEGORIES.forEach(([key]) => { if ([1, 2, 3, 4, 5].includes(v.ratings?.[key])) ratings[key] = v.ratings[key]; });
-    entries.push([id, { date, ratings, note: typeof v.note === "string" ? v.note.slice(0, 500) : "" }]);
+    /* Besuche von vor dem Pint-Zähler gelten als ein Pint */
+    const pints = Number.isInteger(v.pints) && v.pints >= 0 && v.pints <= MAX_PINTS ? v.pints : 1;
+    entries.push([id, { date, ratings, note: typeof v.note === "string" ? v.note.slice(0, 500) : "", pints }]);
   });
   return Object.fromEntries(entries);
 }
@@ -91,10 +110,17 @@ function cleanSettings(data) {
     mid: valid ? limits[1] : 6.5,
   };
 }
+function cleanProfile(data) {
+  const { name, photo } = data || {};
+  return {
+    name: typeof name === "string" && USERNAME.test(name) ? name : "",
+    photo: typeof photo === "string" && photo.length <= MAX_AVATAR_CHARS && JPEG_URL.test(photo) ? photo : "",
+  };
+}
 function cleanHall(list) {
   return (Array.isArray(list) ? list : [])
     .filter((e) => e && Number.isFinite(e.id) && typeof e.pub === "string" && isDate(e.date)
-      && typeof e.photo === "string" && e.photo.length <= MAX_PHOTO_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(e.photo))
+      && typeof e.photo === "string" && e.photo.length <= MAX_PHOTO_CHARS && JPEG_URL.test(e.photo))
     .map((e) => ({ id: e.id, pub: e.pub, date: e.date, text: typeof e.text === "string" ? e.text.slice(0, 500) : "", photo: e.photo }));
 }
 
@@ -103,6 +129,10 @@ function score(visit) {
   const given = CATEGORIES.map(([key]) => visit.ratings[key]).filter(Boolean);
   return given.length ? given.reduce((a, b) => a + b, 0) / given.length : null;
 }
+
+const totalPints = () => Object.values(visits).reduce((sum, v) => sum + v.pints, 0);
+const rankIndex = (pints) => RANKS.filter(([from]) => pints >= from).length - 1;
+const pintWord = (n) => `${n} ${n === 1 ? "Pint" : "Pints"}`;
 
 /* Alle Angebote eines Pubs. Ein eigener Eintrag ersetzt ältere derselben Sorte. */
 function offers(pub) {
@@ -169,6 +199,7 @@ function render() {
   $("#visitCount").textContent = count ? ` (${count})` : "";
   renderPrices();
   renderVisited();
+  renderProfile();
 }
 
 function renderPrices() {
@@ -236,7 +267,17 @@ function renderVisit() {
   if (!visit) return;
   $("#visitDate").value = visit.date;
   $("#visitNote").value = visit.note;
+  renderPints();
   renderStars();
+}
+
+function renderPints() {
+  const { pints } = visits[openId];
+  const total = totalPints();
+  $("#pintCount").textContent = pints;
+  $("#pintLess").disabled = pints <= 0;
+  $("#pintMore").disabled = pints >= MAX_PINTS;
+  $("#pintRank").textContent = `Insgesamt ${pintWord(total)} · ${RANKS[rankIndex(total)][1]}`;
 }
 
 function renderStars() {
@@ -264,10 +305,10 @@ $("#ratings").innerHTML = CATEGORIES.map(([key, label]) => `
 
 $("#visitedToggle").addEventListener("change", (e) => {
   if (e.target.checked) {
-    visits[openId] = { date: today(), ratings: {}, note: "" };
+    visits[openId] = { date: today(), ratings: {}, note: "", pints: 1 };
   } else {
     const visit = visits[openId];
-    if ((score(visit) || visit.note) && !confirm("Besuch samt Bewertung und Notiz löschen?")) {
+    if ((score(visit) || visit.note || visit.pints > 1) && !confirm("Besuch samt Pints, Bewertung und Notiz löschen?")) {
       e.target.checked = true;
       return;
     }
@@ -288,6 +329,15 @@ $("#ratings").addEventListener("click", (e) => {
   saveVisits();
   render();
 });
+function addPints(step) {
+  const visit = visits[openId];
+  visit.pints = Math.min(MAX_PINTS, Math.max(0, visit.pints + step));
+  renderPints();
+  saveVisits();
+  render();
+}
+$("#pintLess").addEventListener("click", () => addPints(-1));
+$("#pintMore").addEventListener("click", () => addPints(1));
 $("#visitDate").addEventListener("change", (e) => {
   if (!isDate(e.target.value)) return;
   visits[openId].date = e.target.value;
@@ -300,7 +350,7 @@ $("#visitNote").addEventListener("input", (e) => {
   renderVisited();
 });
 $("#removeVisit").addEventListener("click", () => {
-  if (!confirm("Besuch samt Bewertung und Notiz löschen?")) return;
+  if (!confirm("Besuch samt Pints, Bewertung und Notiz löschen?")) return;
   delete visits[openId];
   renderVisit();
   saveVisits();
@@ -386,9 +436,11 @@ function setActive(attr, value) {
 /* Menüleiste: zeigt nur die Bereiche, deren data-page zur Ansicht passt */
 function showView(name) {
   view = name;
-  setActive("view", view);
-  document.querySelectorAll("[data-view]").forEach((b) => {
-    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+  /* die Einstellungen haben keinen eigenen Knopf unten, sie gehören zum Profil */
+  const tab = view === "settings" ? "profile" : view;
+  setActive("view", tab);
+  document.querySelectorAll("#menu [data-view]").forEach((b) => {
+    if (b.dataset.view === tab) b.setAttribute("aria-current", "page");
     else b.removeAttribute("aria-current");
   });
   document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== view; });
@@ -447,12 +499,12 @@ function readBackup(text) {
   /* ältere Sicherungen haben noch keine Hall of Fame */
   const pints = cleanHall(data.hall);
   if (pints.length > MAX_HALL) throw new Error("zu viele Einträge");
-  return { prices, visits: seen, hall: pints };
+  return { prices, visits: seen, hall: pints, profile: cleanProfile(data.profile) };
 }
 
 $("#backupSave").addEventListener("click", async () => {
-  if (!own.length && !Object.keys(visits).length && !hall.length) return say("Noch nichts zu sichern.");
-  const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits, hall }, null, 1);
+  if (!own.length && !Object.keys(visits).length && !hall.length && !profile.name) return say("Noch nichts zu sichern.");
+  const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits, hall, profile }, null, 1);
   const file = new File([json], `find-your-pint-sicherung-${today()}.txt`, { type: "text/plain" });
   /* Am Handy öffnet sich das Teilen-Menü (Dateien, Drive, Mail), sonst normaler Download */
   if (navigator.canShare?.({ files: [file] })) {
@@ -480,13 +532,14 @@ $("#backupFile").addEventListener("change", async (e) => {
   let backup;
   try { backup = readBackup(await file.text()); } catch { return say("Das ist keine Sicherung aus dieser App."); }
   const count = Object.keys(backup.visits).length;
-  if (!confirm(`${count} Besuche, ${backup.prices.length} Preise und ${backup.hall.length} Pints der Hall of Fame laden? Was schon eingetragen ist, wird durch die Sicherung ersetzt.`)) return;
+  if (!confirm(`${count} Besuche, ${backup.prices.length} Preise und ${backup.hall.length} Pints der Hall of Fame${backup.profile.name ? ` sowie das Profil @${backup.profile.name}` : ""} laden? Was schon eingetragen ist, wird durch die Sicherung ersetzt.`)) return;
   const known = new Set(own.map((o) => `${o.pub}|${o.ts}`));
   own = own.concat(backup.prices.filter((o) => !known.has(`${o.pub}|${o.ts}`)));
   visits = { ...visits, ...backup.visits };
   const ids = new Set(backup.hall.map((p) => p.id));
   hall = hall.filter((p) => !ids.has(p.id)).concat(backup.hall);
-  const saved = [store(STORE, own), store(VISITS, visits), await saveHall(backup.hall)].every(Boolean);
+  if (backup.profile.name) profile = backup.profile;
+  const saved = [store(STORE, own), store(VISITS, visits), store(PROFILE, profile), await saveHall(backup.hall)].every(Boolean);
   render();
   renderHall();
   say(saved ? "Sicherung geladen." : "Geladen, aber Speichern nicht möglich (privater Modus?).");
@@ -498,7 +551,7 @@ $("#export").addEventListener("click", async (e) => {
     ...own.map((o) => `Preis; ${name(o.pub)}; ${o.beer}; ${euro(o.price)}; ${dateDe(o.date)}`),
     ...Object.entries(visits).map(([id, v]) => {
       const stars = CATEGORIES.filter(([key]) => v.ratings[key]).map(([key, label]) => `${label} ${v.ratings[key]}/5`);
-      return ["Besuch", name(id), dateDe(v.date), ...stars, v.note.replace(/\s+/g, " ")].filter(Boolean).join("; ");
+      return ["Besuch", name(id), dateDe(v.date), pintWord(v.pints), ...stars, v.note.replace(/\s+/g, " ")].filter(Boolean).join("; ");
     }),
     ...hall.map((p) => ["Hall of Fame", name(p.pub), dateDe(p.date), p.text.replace(/\s+/g, " ")].filter(Boolean).join("; ")),
   ];
@@ -633,16 +686,21 @@ function renderHall() {
       </div>
     </li>`;
   }).join("");
+  renderProfile(); // zählt die Einträge und nutzt das neueste Foto als Titelbild
 }
 
-/* Verkleinert auf höchstens 1200 px. Dabei fallen auch die GPS-Daten des Fotos weg. */
-async function shrinkPhoto(file) {
+/* Verkleinert auf höchstens max px, mit square als mittiges Quadrat.
+   Dabei fallen auch die GPS-Daten des Fotos weg. */
+async function shrinkPhoto(file, max = 1200, square = false) {
   const image = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const side = Math.min(image.width, image.height);
+  const width = square ? side : image.width;
+  const height = square ? side : image.height;
+  const scale = Math.min(1, max / Math.max(width, height));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(image.width * scale));
-  canvas.height = Math.max(1, Math.round(image.height * scale));
-  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  canvas.getContext("2d").drawImage(image, (image.width - width) / 2, (image.height - height) / 2, width, height, 0, 0, canvas.width, canvas.height);
   image.close();
   return canvas.toDataURL("image/jpeg", 0.8);
 }
@@ -769,3 +827,105 @@ fillSettings();
 setActive("mode", mode);
 setActive("sort", sort);
 if (sort === "near") locate(false);
+
+/* ---------- Profil ---------- */
+/* Rundes Bild: Foto, sonst der erste Buchstabe, sonst ein Bier */
+function showAvatar(box, { name, photo }) {
+  if (photo) {
+    const img = document.createElement("img");
+    img.src = photo;
+    img.alt = "Profilbild";
+    box.replaceChildren(img);
+  } else {
+    box.textContent = name ? [...name][0].toUpperCase() : "🍺";
+  }
+}
+
+function renderProfile() {
+  const pints = totalPints();
+  const index = rankIndex(pints);
+  const next = RANKS[index + 1];
+  const rows = visited();
+  const rated = rows.filter((r) => r.score);
+  const latest = [...hall].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+  const cheapest = [...own].sort((a, b) => a.price - b.price)[0];
+  const pubName = (id) => PUBS.find((p) => p.id === id)?.name || "Unbekannter Pub";
+
+  $("#cover").hidden = !latest;
+  if (latest && $("#cover").src !== latest.photo) $("#cover").src = latest.photo;
+  showAvatar($("#avatar"), profile);
+  $("#profileName").textContent = profile.name ? `@${profile.name}` : "Noch kein Profil";
+  $("#profileEdit").textContent = profile.name ? "Profil bearbeiten" : "Profil anlegen";
+
+  $("#rankName").textContent = RANKS[index][1];
+  $("#rankBar").max = next ? next[0] - RANKS[index][0] : 1;
+  $("#rankBar").value = next ? pints - RANKS[index][0] : 1;
+  $("#rankNext").textContent = next
+    ? `Noch ${pintWord(next[0] - pints)} bis ${next[1]}`
+    : "Höchster Rang erreicht. Sláinte!";
+  $("#rankList").innerHTML = RANKS.map(([from, name], i) => `
+    <li class="${i === index ? "now" : i < index ? "done" : ""}"><span>${i <= index ? "✓ " : ""}${esc(name)}</span><span>${i ? `ab ${pintWord(from)}` : "Start"}</span></li>`).join("");
+
+  $("#tilePints").textContent = pints;
+  $("#tilePubs").textContent = rows.length;
+  $("#tileHall").textContent = hall.length;
+  $("#tileStars").textContent = rated.length ? num(rated.reduce((sum, r) => sum + r.score, 0) / rated.length) : "–";
+
+  const facts = [
+    ["Lieblingspub", rated.length ? rated[0].pub.name : "–"],
+    ["Erster Besuch am", rows.length ? dateDe(rows.map((r) => r.visit.date).sort()[0]) : "–"],
+    ["Pints pro Pub", rows.length ? num(pints / rows.length) : "–"],
+    ["Günstigster eigener Preis", cheapest ? `${euro(cheapest.price)} · ${pubName(cheapest.pub)}` : "–"],
+    ["Dublin entdeckt", `${rows.length} von ${PUBS.length} Pubs`],
+  ];
+  $("#facts").innerHTML = facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("");
+}
+
+let profileDraft = null;
+function showProfileDraft() {
+  showAvatar($("#profilePreview"), { name: $("#profileInput").value.replace(/^@/, ""), photo: profileDraft.photo });
+  $("#profileNoPhoto").hidden = !profileDraft.photo;
+}
+$("#profileEdit").addEventListener("click", () => {
+  profileDraft = { ...profile };
+  $("#profileInput").value = profile.name;
+  $("#profileError").textContent = "";
+  showProfileDraft();
+  $("#profileDialog").showModal();
+});
+$("#profileCancel").addEventListener("click", () => $("#profileDialog").close());
+$("#profileInput").addEventListener("input", showProfileDraft);
+$("#profilePick").addEventListener("click", () => $("#profilePhoto").click());
+$("#profileNoPhoto").addEventListener("click", () => {
+  profileDraft.photo = "";
+  showProfileDraft();
+});
+$("#profilePhoto").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const target = profileDraft;
+  $("#profileError").textContent = "";
+  try {
+    target.photo = await shrinkPhoto(file, 320, true);
+    if (target === profileDraft) showProfileDraft();
+  } catch {
+    if (target === profileDraft) $("#profileError").textContent = "Dieses Bild kann der Browser nicht öffnen. Nimm ein JPG oder PNG.";
+  }
+});
+$("#profileForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("#profileInput").value.trim().replace(/^@/, "").normalize("NFC");
+  if (!USERNAME.test(name)) {
+    $("#profileError").textContent = "2 bis 20 Zeichen, nur Buchstaben, Zahlen, Punkt, Binde- und Unterstrich.";
+    return;
+  }
+  const entry = { name, photo: profileDraft.photo };
+  if (!store(PROFILE, entry)) {
+    $("#profileError").textContent = "Speichern nicht möglich (Speicher voll oder privater Modus?).";
+    return;
+  }
+  profile = entry;
+  renderProfile();
+  $("#profileDialog").close();
+});
