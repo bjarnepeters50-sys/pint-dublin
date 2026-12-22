@@ -15,16 +15,12 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <header>
     <div class="top">
       <h1>Find your Pint</h1>
-      <div class="seg" role="group" aria-label="Ansicht">
-        <button data-view="all" class="on">Alle Pubs</button>
-        <button data-view="visited">Besucht<span id="visitCount"></span></button>
-      </div>
       <div id="search">
         <form class="search-box" role="search">
           <button type="button" id="searchOpen" aria-label="Pub suchen" aria-expanded="false">
@@ -49,27 +45,87 @@
   </header>
 
   <main>
-    <div id="mapwrap">
+    <!-- data-page gehört zum Knopf mit demselben data-view in der Menüleiste -->
+    <div id="mapwrap" data-page="map">
       <div id="map"></div>
       <button id="locate" type="button">Mein Standort</button>
     </div>
-    <section id="panel">
+    <section id="panel" data-page="map">
       <p id="status"></p>
       <ol id="list"></ol>
-      <footer>
-        Preise: <a href="https://www.getpint.ie/cheapest/dublin"target="_blank" rel="noopener">GetPint</a>
+    </section>
+
+    <section class="page" data-page="visited" hidden>
+      <h2>Besuchte Pubs</h2>
+      <p id="visitedStatus" class="meta"></p>
+      <ol id="visitedList"></ol>
+    </section>
+
+    <section class="page" data-page="hall" hidden>
+      <h2>Hall of Fame</h2>
+      <p id="hallStatus" class="meta"></p>
+      <button id="hallAdd" type="button" class="primary">Pint verewigen</button>
+      <ul id="hallList"></ul>
+    </section>
+
+    <section class="page" data-page="settings" hidden>
+      <h2>Einstellungen</h2>
+      <form id="settingsForm">
+        <h3>Beim Start anzeigen</h3>
+        <label class="field">Bier
+          <select name="mode">
+            <option value="guinness">Guinness</option>
+            <option value="cheapest">Billigstes Bier</option>
+          </select>
+        </label>
+        <label class="field">Sortierung
+          <select name="sort">
+            <option value="price">Preis</option>
+            <option value="near">Nähe</option>
+          </select>
+        </label>
+        <h3>Preisgrenzen pro Pint</h3>
+        <label class="field"><span class="good">Günstig bis €</span><input name="good" inputmode="decimal" autocomplete="off"></label>
+        <label class="field"><span class="mid">Mittel bis €</span><input name="mid" inputmode="decimal" autocomplete="off"></label>
+        <p class="meta">Alles darüber gilt als <span class="bad">teuer</span>.</p>
+        <p id="settingsMsg" role="status"></p>
+      </form>
+      <h3>Sicherung</h3>
+      <p class="meta">Besuche, Preise und Hall of Fame liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</p>
+      <div class="backup">
+        <button id="backupSave" type="button">Sicherung speichern</button>
+        <button id="backupLoad" type="button">Sicherung laden</button>
+        <button id="export" type="button">Als Text kopieren</button>
+        <input type="file" id="backupFile" accept=".txt,.json,text/plain,application/json" hidden>
+      </div>
+      <p id="backupMsg" role="status"></p>
+      <h3>Quellen</h3>
+      <p class="meta">
+        Preise: <a href="https://www.getpint.ie/cheapest/dublin" target="_blank" rel="noopener">GetPint</a>
         (Community-Meldungen, Stand 22.12.2026) und deine eigenen.
         Karte und Pubs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
-        <div class="backup">
-          <button id="backupSave" type="button">Sicherung speichern</button>
-          <button id="backupLoad" type="button">Sicherung laden</button>
-          <button id="export" type="button">Als Text kopieren</button>
-          <input type="file" id="backupFile" accept=".txt,.json,text/plain,application/json" hidden>
-        </div>
-        <p id="backupMsg" role="status"></p>
-      </footer>
+      </p>
     </section>
   </main>
+
+  <nav id="menu" aria-label="Menü">
+    <button type="button" data-view="map" class="on" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      Karte
+    </button>
+    <button type="button" data-view="visited">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 1.5 1.5L7.5 4.5M3 12.5 4.5 14l3-3M3 19l1.5 1.5 3-3M11 6h10M11 12.5h10M11 19h10"/></svg>
+      <span>Besucht<span id="visitCount"></span></span>
+    </button>
+    <button type="button" data-view="hall">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v6a5 5 0 0 1-10 0zM7 6H3.5c0 3 1.2 5 3.8 5M17 6h3.5c0 3-1.2 5-3.8 5M12 15v5M8 20h8"/></svg>
+      Hall of Fame
+    </button>
+    <button type="button" data-view="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>
+      Einstellungen
+    </button>
+  </nav>
 
   <dialog id="detail">
     <div id="detailBody"></div>
@@ -103,12 +159,32 @@
       </div>
       <p id="formError" role="alert"></p>
     </form>
+    <button id="hallFromPub" type="button" class="primary">Pint in die Hall of Fame</button>
     <button id="close" type="button">Schließen</button>
+  </dialog>
+
+  <dialog id="hallDialog" aria-labelledby="hallTitle">
+    <h2 id="hallTitle">Pint verewigen</h2>
+    <form id="hallForm">
+      <button type="button" id="hallPick">Foto auswählen</button>
+      <img id="hallPreview" alt="Vorschau deines Fotos" hidden>
+      <input type="file" id="hallPhoto" accept="image/*" hidden>
+      <label class="field">Pub
+        <input type="text" id="hallPub" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Pub oder Straße">
+      </label>
+      <ul id="hallHits" hidden></ul>
+      <label class="field">Datum <input type="date" id="hallDate" required></label>
+      <textarea id="hallText" rows="4" maxlength="500" placeholder="Was macht dieses Pint legendär?" aria-label="Beschreibung"></textarea>
+      <p id="hallError" role="alert"></p>
+      <button type="submit" class="primary">Speichern</button>
+      <button type="button" id="hallDelete" hidden>Eintrag löschen</button>
+      <button type="button" id="hallCancel">Abbrechen</button>
+    </form>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

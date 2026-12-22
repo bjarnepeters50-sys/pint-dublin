@@ -53,9 +53,7 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .tag.seen { background: var(--accent); color: var(--on-accent); }
 .item .price.stars { color: var(--dark); }
 
-footer { padding: 14px 12px calc(20px + env(safe-area-inset-bottom)); font-size: 12px; color: var(--muted); }
-footer a { color: inherit; }
-footer button { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.backup button { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .backup { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 #backupMsg { margin-top: 6px; color: var(--text); }
 
@@ -139,3 +137,51 @@ header { position: relative; }
 }
 #searchResults li:last-child .item { border-bottom: 0; }
 #searchResults .empty { padding: 12px; }
+
+/* ---------- Menüleiste und Seiten ---------- */
+#menu {
+  display: flex; background: var(--dark); border-top: 1px solid var(--accent);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+#menu button {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: none; border: 0; padding: 8px 2px 7px; font-size: 11px; color: #ffffffb0;
+}
+#menu button.on { color: var(--accent); font-weight: 600; }
+#menu svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 640px; margin: 0 auto; padding: 14px 12px 24px; }
+.page h2 { font-size: 19px; }
+.page h3 { font-size: 14px; margin: 20px 0 6px; }
+.page .meta { color: #ffffffb0; }
+.page a { color: inherit; }
+#visitedList, #hallList, #hallHits { list-style: none; }
+#visitedList { margin-top: 8px; }
+#visitedList .item { padding-inline: 0; }
+
+.primary {
+  width: 100%; margin-top: 12px; padding: 11px; border: 0; border-radius: 8px;
+  background: var(--accent); color: var(--on-accent); font-weight: 600;
+}
+.field { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; }
+.field :is(input, select), #hallText {
+  border: 1px solid var(--line); border-radius: 8px; padding: 9px 8px; background: var(--card); font-size: 16px;
+}
+.field :is(input, select) { width: 60%; min-width: 0; }
+#settingsMsg { margin-top: 6px; font-size: 13px; }
+
+/* ---------- Hall of Fame ---------- */
+.pint { margin-top: 14px; border: 1px solid var(--accent); border-radius: 12px; overflow: hidden; }
+.pint img { display: block; width: 100%; max-height: 45dvh; object-fit: cover; }
+.pint div { padding: 10px 12px 12px; }
+.pint .pub { background: none; border: 0; font-size: 17px; font-weight: 700; text-align: left; }
+.pint .text { margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+.pint .edit { background: none; border: 0; margin-top: 8px; font-size: 13px; color: var(--accent); text-decoration: underline; }
+#hallPick { width: 100%; margin: 12px 0 6px; padding: 12px; background: none; border: 2px dashed var(--accent); border-radius: 8px; }
+#hallPreview { display: block; width: 100%; max-height: 40dvh; object-fit: contain; border-radius: 8px; }
+#hallHits { max-height: 30dvh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+#hallHits .empty { padding: 12px; }
+#hallText { width: 100%; margin-top: 6px; font-family: inherit; resize: vertical; }
+#hallError { color: var(--bad); font-size: 13px; }
+#hallCancel, #hallDelete { width: 100%; margin-top: 10px; padding: 10px; background: none; border: 1px solid var(--line); border-radius: 8px; }
+#hallDelete { color: var(--bad); border-color: var(--bad); }

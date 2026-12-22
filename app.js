@@ -2,6 +2,7 @@
 
 const STORE = "pintkarte.own.v1";
 const VISITS = "pintkarte.visits.v1";
+const SETTINGS = "pintkarte.settings.v1";
 const CATEGORIES = [
   ["mood", "Stimmung"],
   ["pint", "Pint-Qualität"],
@@ -11,16 +12,19 @@ const CATEGORIES = [
 const DUBLIN_AVG = 7.0; // GetPint-Schnitt County Dublin, Stand 22.12.2026
 const OLD_DAYS = 120;
 const BEERS = ["Guinness", "Lager", "Cider", "Anderes Bier"]; // wie die Auswahl in index.html
-const MAX_BACKUP_BYTES = 1_000_000;
+const MAX_BACKUP_BYTES = 100_000_000; // mit Fotos aus der Hall of Fame
 const MAX_PRICES = 2000;
 const MAX_VISITS = 1000;
+const MAX_HALL = 500;
+const MAX_PHOTO_CHARS = 2_000_000;
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const euro = (n) => "€" + n.toFixed(2).replace(".", ",");
 const ageDays = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso + "T12:00:00")) / 864e5));
 const dateDe = (iso) => iso.split("-").reverse().join(".");
-const priceClass = (p) => (p <= 5.5 ? "good" : p <= 6.5 ? "mid" : "bad");
+const priceClass = (p) => (p <= settings.good ? "good" : p <= settings.mid ? "mid" : "bad");
+const parsePrice = (s) => Math.round(parseFloat(s.replace(",", ".").replace("€", "")) * 100) / 100;
 const num = (n) => n.toFixed(1).replace(".", ",");
 const today = () => {
   const d = new Date();
@@ -30,9 +34,11 @@ const today = () => {
 let own = cleanPrices(load(STORE, []));
 /* Ein kaputtes Datum kostet beim Laden nicht den ganzen Besuch, er bekommt das heutige */
 let visits = cleanVisits(load(VISITS, {}), today()); // { pubId: { date, ratings: {mood: 4, ...}, note } }
-let view = "all";
-let mode = "guinness";
-let sort = "price";
+let settings = cleanSettings(load(SETTINGS, {})); // { mode, sort, good, mid }
+let hall = []; // [{ id, pub, date, text, photo }], kommt aus der IndexedDB
+let view = "map";
+let mode = settings.mode;
+let sort = settings.sort;
 let position = null;
 let openId = null;
 
@@ -73,6 +79,23 @@ function cleanVisits(data, fallbackDate) {
     entries.push([id, { date, ratings, note: typeof v.note === "string" ? v.note.slice(0, 500) : "" }]);
   });
   return Object.fromEntries(entries);
+}
+
+function cleanSettings(data) {
+  const limits = [Number(data?.good), Number(data?.mid)];
+  const valid = limits.every((n) => n >= 1 && n <= 20) && limits[0] < limits[1];
+  return {
+    mode: data?.mode === "cheapest" ? "cheapest" : "guinness",
+    sort: data?.sort === "near" ? "near" : "price",
+    good: valid ? limits[0] : 5.5,
+    mid: valid ? limits[1] : 6.5,
+  };
+}
+function cleanHall(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((e) => e && Number.isFinite(e.id) && typeof e.pub === "string" && isDate(e.date)
+      && typeof e.photo === "string" && e.photo.length <= MAX_PHOTO_CHARS && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(e.photo))
+    .map((e) => ({ id: e.id, pub: e.pub, date: e.date, text: typeof e.text === "string" ? e.text.slice(0, 500) : "", photo: e.photo }));
 }
 
 /* Gesamtnote = Schnitt der vergebenen Kategorien, null ohne Bewertung */
@@ -144,9 +167,8 @@ function render() {
   markers.clearLayers();
   const count = Object.keys(visits).length;
   $("#visitCount").textContent = count ? ` (${count})` : "";
-  $("#filters").hidden = view === "visited";
-  if (view === "visited") renderVisited();
-  else renderPrices();
+  renderPrices();
+  renderVisited();
 }
 
 function renderPrices() {
@@ -190,15 +212,14 @@ function renderPrices() {
 
 function renderVisited() {
   const rows = visited();
-  rows.forEach(({ pub, score: s }) => addMarker(pub, s ? `★ ${num(s)}` : "✓", "visited", Math.round((s || 0) * 100)));
 
   const rated = rows.filter((r) => r.score);
   const avg = rated.length ? rated.reduce((a, r) => a + r.score, 0) / rated.length : null;
-  $("#status").textContent = rows.length
+  $("#visitedStatus").textContent = rows.length
     ? `${rows.length} ${rows.length === 1 ? "Pub" : "Pubs"} besucht${avg ? ` · im Schnitt ${num(avg)} ★` : ""}. Beste Bewertung zuerst.`
-    : "Noch kein Pub besucht. Tippe unter „Alle Pubs“ auf einen Pub und markiere ihn als besucht.";
+    : "Noch kein Pub besucht. Tippe auf der Karte auf einen Pub und markiere ihn als besucht.";
 
-  $("#list").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => `
+  $("#visitedList").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => `
     <li><button class="item" data-id="${esc(pub.id)}">
       <span><strong>${i + 1}. ${esc(pub.name)}</strong></span>
       <span class="price stars">${s ? `${num(s)} ★` : "–"}<small>${esc(dateDe(visit.date))}</small></span>
@@ -276,7 +297,7 @@ $("#visitDate").addEventListener("change", (e) => {
 $("#visitNote").addEventListener("input", (e) => {
   visits[openId].note = e.target.value;
   saveVisits();
-  if (view === "visited") render();
+  renderVisited();
 });
 $("#removeVisit").addEventListener("click", () => {
   if (!confirm("Besuch samt Bewertung und Notiz löschen?")) return;
@@ -321,7 +342,7 @@ function openDetail(id) {
 $("#addForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.target;
-  const price = Math.round(parseFloat(f.price.value.replace(",", ".").replace("€", "")) * 100) / 100;
+  const price = parsePrice(f.price.value);
   if (!(price >= 1 && price <= 20)) {
     $("#formError").textContent = "Bitte einen Preis zwischen 1 und 20 € eingeben.";
     return;
@@ -351,21 +372,31 @@ $("#list").addEventListener("click", (e) => {
   openDetail(pub.id);
 });
 
+$("#visitedList").addEventListener("click", (e) => {
+  const item = e.target.closest(".item");
+  if (item) openDetail(item.dataset.id);
+});
+
 $("#close").addEventListener("click", () => $("#detail").close());
 $("#detail").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 function setActive(attr, value) {
   document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle("on", b.dataset[attr] === value));
 }
-document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
-  view = b.dataset.view;
+/* Menüleiste: zeigt nur die Bereiche, deren data-page zur Ansicht passt */
+function showView(name) {
+  view = name;
   setActive("view", view);
-  $("#panel").scrollTop = 0;
-  render();
-  /* Karte auf die besuchten Pubs zoomen, damit keiner außerhalb liegt */
-  const spots = view === "visited" ? visited().map((r) => [r.pub.lat, r.pub.lon]) : [];
-  if (spots.length) map.fitBounds(spots, { padding: [40, 40], maxZoom: 16 });
-}));
+  document.querySelectorAll("[data-view]").forEach((b) => {
+    if (b.dataset.view === view) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  });
+  document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== view; });
+  $("#filters").hidden = view !== "map";
+  /* Leaflet misst die Karte neu, solange sie versteckt war, kannte es ihre Größe nicht */
+  if (view === "map") map.invalidateSize();
+}
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
 document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   mode = b.dataset.mode;
   setActive("mode", mode);
@@ -413,12 +444,15 @@ function readBackup(text) {
   const prices = cleanPrices(data.own);
   const seen = cleanVisits(data.visits);
   if (prices.length > MAX_PRICES || Object.keys(seen).length > MAX_VISITS) throw new Error("zu viele Einträge");
-  return { prices, visits: seen };
+  /* ältere Sicherungen haben noch keine Hall of Fame */
+  const pints = cleanHall(data.hall);
+  if (pints.length > MAX_HALL) throw new Error("zu viele Einträge");
+  return { prices, visits: seen, hall: pints };
 }
 
 $("#backupSave").addEventListener("click", async () => {
-  if (!own.length && !Object.keys(visits).length) return say("Noch nichts zu sichern.");
-  const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits }, null, 1);
+  if (!own.length && !Object.keys(visits).length && !hall.length) return say("Noch nichts zu sichern.");
+  const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits, hall }, null, 1);
   const file = new File([json], `find-your-pint-sicherung-${today()}.txt`, { type: "text/plain" });
   /* Am Handy öffnet sich das Teilen-Menü (Dateien, Drive, Mail), sonst normaler Download */
   if (navigator.canShare?.({ files: [file] })) {
@@ -446,12 +480,15 @@ $("#backupFile").addEventListener("change", async (e) => {
   let backup;
   try { backup = readBackup(await file.text()); } catch { return say("Das ist keine Sicherung aus dieser App."); }
   const count = Object.keys(backup.visits).length;
-  if (!confirm(`${count} Besuche und ${backup.prices.length} Preise laden? Bei Pubs, die schon eingetragen sind, gilt die Sicherung.`)) return;
+  if (!confirm(`${count} Besuche, ${backup.prices.length} Preise und ${backup.hall.length} Pints der Hall of Fame laden? Was schon eingetragen ist, wird durch die Sicherung ersetzt.`)) return;
   const known = new Set(own.map((o) => `${o.pub}|${o.ts}`));
   own = own.concat(backup.prices.filter((o) => !known.has(`${o.pub}|${o.ts}`)));
   visits = { ...visits, ...backup.visits };
-  const saved = [store(STORE, own), store(VISITS, visits)].every(Boolean);
+  const ids = new Set(backup.hall.map((p) => p.id));
+  hall = hall.filter((p) => !ids.has(p.id)).concat(backup.hall);
+  const saved = [store(STORE, own), store(VISITS, visits), await saveHall(backup.hall)].every(Boolean);
   render();
+  renderHall();
   say(saved ? "Sicherung geladen." : "Geladen, aber Speichern nicht möglich (privater Modus?).");
 });
 
@@ -463,6 +500,7 @@ $("#export").addEventListener("click", async (e) => {
       const stars = CATEGORIES.filter(([key]) => v.ratings[key]).map(([key, label]) => `${label} ${v.ratings[key]}/5`);
       return ["Besuch", name(id), dateDe(v.date), ...stars, v.note.replace(/\s+/g, " ")].filter(Boolean).join("; ");
     }),
+    ...hall.map((p) => ["Hall of Fame", name(p.pub), dateDe(p.date), p.text.replace(/\s+/g, " ")].filter(Boolean).join("; ")),
   ];
   try {
     if (!lines.length) { e.target.textContent = "Noch keine eigenen Einträge"; return; }
@@ -500,11 +538,10 @@ function findPubs(query) {
     .map((hit) => hit.pub);
 }
 
-function showHits() {
-  const query = $("#searchInput").value;
-  const hits = findPubs(query);
-  $("#searchResults").hidden = plain(query).length < 2;
-  $("#searchResults").innerHTML = hits.map((pub) => {
+/* Trefferliste unter einem Suchfeld, auch für die Pub-Auswahl der Hall of Fame */
+function showHits(query, box) {
+  box.hidden = plain(query).length < 2;
+  box.innerHTML = findPubs(query).map((pub) => {
     const offer = best(pub);
     return `
     <li><button type="button" class="item" data-id="${esc(pub.id)}">
@@ -529,7 +566,7 @@ function setSearch(open) {
 
 $("#searchOpen").addEventListener("click", () => setSearch(true));
 $("#searchClose").addEventListener("click", () => setSearch(false));
-$("#searchInput").addEventListener("input", showHits);
+$("#searchInput").addEventListener("input", (e) => showHits(e.target.value, $("#searchResults")));
 $("#searchInput").addEventListener("keydown", (e) => { if (e.key === "Escape") setSearch(false); });
 /* Enter auf der Tastatur nimmt den ersten Treffer */
 $("#search form").addEventListener("submit", (e) => {
@@ -541,8 +578,7 @@ $("#searchResults").addEventListener("click", (e) => {
   if (!item) return;
   const pub = PUBS.find((p) => p.id === item.dataset.id);
   setSearch(false);
-  /* unter "Besucht" hat ein unbesuchter Pub keinen Marker */
-  if (view === "visited" && !visits[pub.id]) $('[data-view="all"]').click();
+  showView("map");
   /* Ring, damit man den Pub nach dem Schließen auf der Karte wiederfindet */
   ring?.remove();
   ring = L.circleMarker([pub.lat, pub.lon], { radius: 22, color: "#023240", weight: 4, fill: false, interactive: false }).addTo(map);
@@ -551,3 +587,185 @@ $("#searchResults").addEventListener("click", (e) => {
 });
 /* Tippen außerhalb schließt die Suche */
 document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#search")) setSearch(false); });
+
+/* ---------- Hall of Fame ---------- */
+/* Fotos sind zu groß für localStorage (rund 5 MB), deshalb IndexedDB */
+async function hallStore(access, work) {
+  const db = await new Promise((resolve, reject) => {
+    const req = indexedDB.open("pintkarte.hall", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("pints", { keyPath: "id" });
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("pints", access);
+      const req = work(tx.objectStore("pints"));
+      tx.oncomplete = () => resolve(req?.result);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+async function saveHall(pints) {
+  if (!pints.length) return true;
+  try {
+    await hallStore("readwrite", (pintStore) => { pints.forEach((p) => pintStore.put(p)); });
+    navigator.storage?.persist?.().catch(() => {});
+    return true;
+  } catch { return false; }
+}
+
+function renderHall() {
+  const rows = [...hall].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  $("#hallStatus").textContent = rows.length
+    ? `${rows.length} ${rows.length === 1 ? "Pint" : "Pints"} verewigt. Neueste zuerst.`
+    : "Noch leer. Verewige dein erstes legendäres Pint.";
+  $("#hallList").innerHTML = rows.map((p) => {
+    const name = esc(PUBS.find((pub) => pub.id === p.pub)?.name || "Unbekannter Pub");
+    return `
+    <li class="pint">
+      <img src="${esc(p.photo)}" alt="Pint: ${name}">
+      <div>
+        <button type="button" class="pub" data-id="${esc(p.pub)}">${name}</button>
+        <p class="meta">${esc(dateDe(p.date))}</p>
+        ${p.text ? `<p class="text">${esc(p.text)}</p>` : ""}
+        <button type="button" class="edit" data-edit="${esc(p.id)}">Bearbeiten</button>
+      </div>
+    </li>`;
+  }).join("");
+}
+
+/* Verkleinert auf höchstens 1200 px. Dabei fallen auch die GPS-Daten des Fotos weg. */
+async function shrinkPhoto(file) {
+  const image = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, 1200 / Math.max(image.width, image.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.width * scale));
+  canvas.height = Math.max(1, Math.round(image.height * scale));
+  canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+  image.close();
+  return canvas.toDataURL("image/jpeg", 0.8);
+}
+
+let draft = null; // der Eintrag, der gerade im Dialog offen ist
+function showPhoto() {
+  $("#hallPreview").hidden = !draft.photo;
+  if (draft.photo) $("#hallPreview").src = draft.photo;
+  $("#hallPick").textContent = draft.photo ? "Anderes Foto" : "Foto auswählen";
+}
+function openHall(entry) {
+  draft = { id: null, pub: "", date: today(), text: "", photo: "", ...entry };
+  $("#hallTitle").textContent = draft.id ? "Pint bearbeiten" : "Pint verewigen";
+  $("#hallPub").value = PUBS.find((p) => p.id === draft.pub)?.name || "";
+  $("#hallDate").value = draft.date;
+  $("#hallText").value = draft.text;
+  $("#hallHits").hidden = true;
+  $("#hallError").textContent = "";
+  $("#hallDelete").hidden = !draft.id;
+  showPhoto();
+  $("#hallDialog").showModal();
+  $("#hallDialog").scrollTop = 0;
+}
+
+$("#hallAdd").addEventListener("click", () => openHall());
+$("#hallFromPub").addEventListener("click", () => openHall({ pub: openId }));
+$("#hallCancel").addEventListener("click", () => $("#hallDialog").close());
+$("#hallList").addEventListener("click", (e) => {
+  const { id, edit } = e.target.dataset;
+  if (id) openDetail(id);
+  if (edit) openHall(hall.find((p) => String(p.id) === edit));
+});
+
+$("#hallPick").addEventListener("click", () => $("#hallPhoto").click());
+$("#hallPhoto").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const target = draft;
+  $("#hallError").textContent = "";
+  try {
+    target.photo = await shrinkPhoto(file);
+    if (target === draft) showPhoto();
+  } catch {
+    if (target === draft) $("#hallError").textContent = "Dieses Bild kann der Browser nicht öffnen. Nimm ein JPG oder PNG.";
+  }
+});
+
+$("#hallPub").addEventListener("input", (e) => {
+  draft.pub = "";
+  showHits(e.target.value, $("#hallHits"));
+});
+$("#hallHits").addEventListener("click", (e) => {
+  const item = e.target.closest(".item");
+  if (!item) return;
+  draft.pub = item.dataset.id;
+  $("#hallPub").value = PUBS.find((p) => p.id === draft.pub).name;
+  $("#hallHits").hidden = true;
+});
+
+$("#hallForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const date = $("#hallDate").value;
+  const problem = !draft.photo ? "Es fehlt noch ein Foto."
+    : !draft.pub ? "Wähle den Pub aus der Trefferliste."
+    : !isDate(date) ? "Bitte ein gültiges Datum eingeben."
+    : !draft.id && hall.length >= MAX_HALL ? `Mehr als ${MAX_HALL} Pints passen nicht hinein.` : "";
+  $("#hallError").textContent = problem;
+  if (problem) return;
+  const entry = { ...draft, id: draft.id || Date.now(), date, text: $("#hallText").value.trim() };
+  draft.id = entry.id; // doppeltes Tippen auf Speichern legt so keinen zweiten Eintrag an
+  if (!(await saveHall([entry]))) {
+    $("#hallError").textContent = "Speichern nicht möglich (Speicher voll oder privater Modus?).";
+    return;
+  }
+  hall = hall.filter((p) => p.id !== entry.id).concat(entry);
+  renderHall();
+  $("#hallDialog").close();
+  $("#detail").close();
+  showView("hall");
+});
+$("#hallDelete").addEventListener("click", async () => {
+  if (!confirm("Diesen Pint samt Foto löschen?")) return;
+  const { id } = draft;
+  try {
+    await hallStore("readwrite", (pintStore) => pintStore.delete(id));
+  } catch {
+    $("#hallError").textContent = "Löschen nicht möglich.";
+    return;
+  }
+  hall = hall.filter((p) => p.id !== id);
+  renderHall();
+  $("#hallDialog").close();
+});
+
+renderHall();
+hallStore("readonly", (pintStore) => pintStore.getAll()).then((saved) => {
+  hall = cleanHall(saved);
+  renderHall();
+}).catch(() => { $("#hallStatus").textContent = "Die Hall of Fame lässt sich nicht laden (privater Modus?)."; });
+
+/* ---------- Einstellungen ---------- */
+const settingsForm = $("#settingsForm");
+function fillSettings() {
+  settingsForm.mode.value = settings.mode;
+  settingsForm.sort.value = settings.sort;
+  settingsForm.good.value = settings.good.toFixed(2).replace(".", ",");
+  settingsForm.mid.value = settings.mid.toFixed(2).replace(".", ",");
+}
+settingsForm.addEventListener("submit", (e) => e.preventDefault());
+settingsForm.addEventListener("change", () => {
+  const good = parsePrice(settingsForm.good.value);
+  const mid = parsePrice(settingsForm.mid.value);
+  if (!(good >= 1 && mid <= 20 && good < mid)) {
+    $("#settingsMsg").textContent = "Nicht gespeichert: „Günstig“ muss unter „Mittel“ liegen, beide zwischen 1 und 20 €.";
+    return;
+  }
+  settings = cleanSettings({ mode: settingsForm.mode.value, sort: settingsForm.sort.value, good, mid });
+  fillSettings();
+  $("#settingsMsg").textContent = store(SETTINGS, settings) ? "Gespeichert." : "Speichern nicht möglich (privater Modus?).";
+  render();
+});
+fillSettings();
+setActive("mode", mode);
+setActive("sort", sort);
+if (sort === "near") locate(false);
