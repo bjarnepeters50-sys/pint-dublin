@@ -3,13 +3,13 @@
 /* Service Worker: hält die App ohne Netz startklar.
    Eigene Dateien: erst Netz, sonst die gespeicherte Kopie. Updates kommen so sofort an.
    Kartenkacheln werden bewusst nicht gespeichert (Regeln von OpenStreetMap). */
-const CACHE = "fyp-v1";
+const CACHE = "fyp-v2";
 const LEAFLET = [
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
 ];
 const SHELL = [
-  "./", "index.html", "style.css?v=3", "app.js?v=5", "pubs.js",
+  "./", "index.html", "style.css?v=3", "app.js?v=6", "pubs.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
 ];
 
@@ -29,12 +29,14 @@ async function fresh(request) {
   const cache = await caches.open(CACHE);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 4000); // bei schlechtem Netz nicht ewig warten
+  const saved = async () => (await cache.match(request)) || cache.match(request, { ignoreSearch: true });
   try {
     const response = await fetch(request.url, { cache: "no-cache", signal: abort.signal });
-    if (response.ok) await cache.put(request, response.clone());
+    if (!response.ok) return (await saved()) || response; // 404 oder Serverfehler: lieber die Kopie
+    await cache.put(request, response.clone());
     return response;
   } catch (err) {
-    const hit = (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true }));
+    const hit = await saved();
     if (hit) return hit;
     throw err;
   } finally {

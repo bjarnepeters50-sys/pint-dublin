@@ -10,6 +10,10 @@ const CATEGORIES = [
 ];
 const DUBLIN_AVG = 7.0; // GetPint-Schnitt County Dublin, Stand 22.12.2026
 const OLD_DAYS = 120;
+const BEERS = ["Guinness", "Lager", "Cider", "Anderes Bier"]; // wie die Auswahl in index.html
+const MAX_BACKUP_BYTES = 1_000_000;
+const MAX_PRICES = 2000;
+const MAX_VISITS = 1000;
 
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -23,8 +27,9 @@ const today = () => {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
 };
 
-let own = load(STORE, []);
-let visits = load(VISITS, {}); // { pubId: { date, ratings: {mood: 4, ...}, note } }
+let own = cleanPrices(load(STORE, []));
+/* Ein kaputtes Datum kostet beim Laden nicht den ganzen Besuch, er bekommt das heutige */
+let visits = cleanVisits(load(VISITS, {}), today()); // { pubId: { date, ratings: {mood: 4, ...}, note } }
 let view = "all";
 let mode = "guinness";
 let sort = "price";
@@ -41,6 +46,33 @@ function store(key, value) {
     navigator.storage?.persist?.().catch(() => {});
     return true;
   } catch { return false; }
+}
+
+/* Echtes Kalenderdatum als JJJJ-MM-TT, "2026-02-31" zählt nicht */
+function isDate(s) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T12:00:00Z");
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
+}
+
+/* Speicher und Sicherungsdateien sind fremde Eingaben:
+   nur übernehmen, was die App selbst so geschrieben haben kann */
+function cleanPrices(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((o) => o && typeof o.pub === "string" && BEERS.includes(o.beer) && Number(o.price) >= 1 && Number(o.price) <= 20 && isDate(o.date) && Number.isFinite(o.ts))
+    .map((o) => ({ pub: o.pub, beer: o.beer, price: Number(o.price), date: o.date, ts: o.ts }));
+}
+function cleanVisits(data, fallbackDate) {
+  const entries = [];
+  Object.entries(data && typeof data === "object" ? data : {}).forEach(([id, v]) => {
+    if (!v || typeof v !== "object") return;
+    const date = isDate(v.date) ? v.date : fallbackDate;
+    if (!date) return;
+    const ratings = {};
+    CATEGORIES.forEach(([key]) => { if ([1, 2, 3, 4, 5].includes(v.ratings?.[key])) ratings[key] = v.ratings[key]; });
+    entries.push([id, { date, ratings, note: typeof v.note === "string" ? v.note.slice(0, 500) : "" }]);
+  });
+  return Object.fromEntries(entries);
 }
 
 /* Gesamtnote = Schnitt der vergebenen Kategorien, null ohne Bewertung */
@@ -169,7 +201,7 @@ function renderVisited() {
   $("#list").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => `
     <li><button class="item" data-id="${esc(pub.id)}">
       <span><strong>${i + 1}. ${esc(pub.name)}</strong></span>
-      <span class="price stars">${s ? `${num(s)} ★` : "–"}<small>${dateDe(visit.date)}</small></span>
+      <span class="price stars">${s ? `${num(s)} ★` : "–"}<small>${esc(dateDe(visit.date))}</small></span>
       <span class="meta">${visit.note ? esc(visit.note) : esc(pub.address || "")}${walk(dist)}</span>
     </button></li>`).join("");
 }
@@ -236,7 +268,7 @@ $("#ratings").addEventListener("click", (e) => {
   render();
 });
 $("#visitDate").addEventListener("change", (e) => {
-  if (!e.target.value) return;
+  if (!isDate(e.target.value)) return;
   visits[openId].date = e.target.value;
   saveVisits();
   render();
@@ -270,8 +302,8 @@ function openDetail(id) {
     <h3>Preise im Vergleich</h3>
     ${list.length ? list.map((o) => `
       <div class="offer${o.replaced ? " replaced" : ""}">
-        <span>${esc(o.beer)}<br><span class="meta">${esc(o.source)} · ${dateDe(o.date)} · vor ${ageDays(o.date)} Tagen${o.verified ? " · verifiziert" : ""}</span>
-        ${o.mine ? `<button type="button" data-del="${o.ts}">löschen</button>` : ""}</span>
+        <span>${esc(o.beer)}<br><span class="meta">${esc(o.source)} · ${esc(dateDe(o.date))} · vor ${ageDays(o.date)} Tagen${o.verified ? " · verifiziert" : ""}</span>
+        ${o.mine ? `<button type="button" data-del="${esc(o.ts)}">löschen</button>` : ""}</span>
         <b class="${priceClass(o.price)}">${euro(o.price)}</b>
       </div>`).join("") : '<p class="meta">Noch kein Preis. Trag den ersten ein.</p>'}
     ${pub.note ? `<p class="note">${esc(pub.note)}</p>` : ""}
@@ -374,23 +406,14 @@ $("#locate").addEventListener("click", () => locate(true));
 
 /* ---------- Sicherung ---------- */
 const say = (text) => { $("#backupMsg").textContent = text; };
-const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
-/* Nur übernehmen, was die App selbst so geschrieben haben kann */
 function readBackup(text) {
   const data = JSON.parse(text);
   if (data?.app !== "pintkarte") throw new Error("fremde Datei");
-  const prices = (data.own || [])
-    .filter((o) => typeof o.pub === "string" && typeof o.beer === "string" && o.price >= 1 && o.price <= 20 && isDate(o.date) && Number.isFinite(o.ts))
-    .map((o) => ({ pub: o.pub, beer: o.beer, price: Number(o.price), date: o.date, ts: o.ts }));
-  const seen = Object.entries(data.visits || {})
-    .filter(([, v]) => v && isDate(v.date))
-    .map(([id, v]) => {
-      const ratings = {};
-      CATEGORIES.forEach(([key]) => { if ([1, 2, 3, 4, 5].includes(v.ratings?.[key])) ratings[key] = v.ratings[key]; });
-      return [id, { date: v.date, ratings, note: String(v.note || "").slice(0, 500) }];
-    });
-  return { prices, visits: Object.fromEntries(seen) };
+  const prices = cleanPrices(data.own);
+  const seen = cleanVisits(data.visits);
+  if (prices.length > MAX_PRICES || Object.keys(seen).length > MAX_VISITS) throw new Error("zu viele Einträge");
+  return { prices, visits: seen };
 }
 
 $("#backupSave").addEventListener("click", async () => {
@@ -419,6 +442,7 @@ $("#backupFile").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
+  if (file.size > MAX_BACKUP_BYTES) return say("Die Datei ist zu groß für eine Sicherung.");
   let backup;
   try { backup = readBackup(await file.text()); } catch { return say("Das ist keine Sicherung aus dieser App."); }
   const count = Object.keys(backup.visits).length;
