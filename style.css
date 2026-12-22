@@ -1,7 +1,7 @@
 :root {
-  --bg: #f4f9f5; --card: #fff; --text: #10241a; --muted: #5f7367; --line: #d6e6dc;
-  --dark: #0b5d3b; --accent: #f28c28; --on-accent: #241200;
-  --good: #12803f; --mid: #a85b00; --bad: #b3261e;
+  --bg: #023240; --card: #023240; --text: #ffffff; --muted: #5f7367; --line: #d6e6dc;
+  --dark: #023240; --accent: #90ae97; --on-accent: #023240;
+  --good: #ffffff; --mid: #f9c280; --bad: #f76861;
 }
 [hidden] { display: none !important; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -87,7 +87,11 @@ dialog h3 { font-size: 14px; margin: 16px 0 6px; }
 .row input { flex: 1; }
 .row button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 9px 12px; font-weight: 600; }
 #formError, #visitError { color: var(--bad); font-size: 13px; }
-#markVisited { width: 100%; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 11px; font-weight: 600; }
+.switch { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-weight: 600; cursor: pointer; }
+.switch input { appearance: none; width: 50px; height: 30px; border-radius: 15px; background: var(--muted); position: relative; cursor: pointer; transition: background .2s; }
+.switch input::before { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: transform .2s; }
+.switch input:checked { background: var(--accent); }
+.switch input:checked::before { transform: translateX(20px); }
 .rating { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .rating button { background: none; border: 0; font-size: 24px; line-height: 1; padding: 5px 4px; color: var(--muted); }
 .rating button.filled { color: var(--accent); }
@@ -102,3 +106,9 @@ dialog h3 { font-size: 14px; margin: 16px 0 6px; }
   #mapwrap { height: auto; flex: 1; }
   #panel { flex: 0 0 380px; }
 }
+
+/* Lesbarkeit bei dunklem Kartenhintergrund */
+:root { color-scheme: dark; }
+.row select, .row input, #visitDate, #visitNote { background: var(--card); }
+.tag.best { color: var(--dark); }
+.item .price.stars { color: var(--accent); }

@@ -175,7 +175,7 @@ function renderVisited() {
 /* ---------- Mein Besuch ---------- */
 function renderVisit() {
   const visit = visits[openId];
-  $("#markVisited").hidden = Boolean(visit);
+  $("#visitedToggle").checked = Boolean(visit);
   $("#visitForm").hidden = !visit;
   $("#visitError").textContent = "";
   if (!visit) return;
@@ -207,8 +207,17 @@ $("#ratings").innerHTML = CATEGORIES.map(([key, label]) => `
     ${[1, 2, 3, 4, 5].map((v) => `<button type="button" data-key="${key}" data-value="${v}" aria-label="${label}: ${v} von 5">☆</button>`).join("")}
   </span></div>`).join("");
 
-$("#markVisited").addEventListener("click", () => {
-  visits[openId] = { date: today(), ratings: {}, note: "" };
+$("#visitedToggle").addEventListener("change", (e) => {
+  if (e.target.checked) {
+    visits[openId] = { date: today(), ratings: {}, note: "" };
+  } else {
+    const visit = visits[openId];
+    if ((score(visit) || visit.note) && !confirm("Besuch samt Bewertung und Notiz löschen?")) {
+      e.target.checked = true;
+      return;
+    }
+    delete visits[openId];
+  }
   renderVisit();
   saveVisits();
   render();
