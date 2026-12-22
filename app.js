@@ -396,7 +396,7 @@ function readBackup(text) {
 $("#backupSave").addEventListener("click", async () => {
   if (!own.length && !Object.keys(visits).length) return say("Noch nichts zu sichern.");
   const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits }, null, 1);
-  const file = new File([json], `pint-sicherung-${today()}.txt`, { type: "text/plain" });
+  const file = new File([json], `find-your-pint-sicherung-${today()}.txt`, { type: "text/plain" });
   /* Am Handy öffnet sich das Teilen-Menü (Dateien, Drive, Mail), sonst normaler Download */
   if (navigator.canShare?.({ files: [file] })) {
     try {
@@ -446,5 +446,8 @@ $("#export").addEventListener("click", async (e) => {
     e.target.textContent = "Kopiert";
   } catch { e.target.textContent = "Kopieren nicht möglich"; }
 });
+
+/* macht die App installierbar und startet sie auch ohne Netz */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 render();

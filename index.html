@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Pint-Karte">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Find your Pint">
   <meta name="theme-color" content="#023240">
-  <title>Pint-Karte Dublin</title>
+  <title>Find your Pint</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="style.css?v=3">
@@ -14,7 +18,7 @@
 <body>
   <header>
     <div class="top">
-      <h1>Pint-Karte Dublin</h1>
+      <h1>Find your Pint</h1>
       <div class="seg" role="group" aria-label="Ansicht">
         <button data-view="all" class="on">Alle Pubs</button>
         <button data-view="visited">Besucht<span id="visitCount"></span></button>
@@ -93,6 +97,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
