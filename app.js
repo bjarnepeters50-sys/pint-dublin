@@ -122,9 +122,11 @@ function renderPrices() {
   const priced = new Set(rows.map((r) => r.pub.id));
   const min = rows.length ? Math.min(...rows.map((r) => r.offer.price)) : 0;
 
+  /* Akzentfarbe aus style.css, damit die Punkte beim Umfärben mitgehen */
+  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   PUBS.filter((p) => !priced.has(p.id)).forEach((p) => {
     const style = visits[p.id]
-      ? { radius: 7, color: "#fff", weight: 2, fillColor: "#f28c28", fillOpacity: 1 }
+      ? { radius: 7, color: "#fff", weight: 2, fillColor: accent, fillOpacity: 1 }
       : { radius: 5, color: "#5f7367", weight: 1, fillOpacity: 0.6 };
     L.circleMarker([p.lat, p.lon], style).on("click", () => openDetail(p.id)).addTo(dots);
   });
@@ -136,7 +138,7 @@ function renderPrices() {
   });
 
   $("#status").textContent =
-    `${rows.length} Pubs mit Preis, ${PUBS.length - rows.length} ohne (Punkte). Gestrichelt = Meldung älter als ${OLD_DAYS} Tage. Orange = besucht.`;
+    `${rows.length} Pubs mit Preis, ${PUBS.length - rows.length} ohne (Punkte). Gestrichelt = Meldung älter als ${OLD_DAYS} Tage. Hervorgehoben = besucht.`;
 
   $("#list").innerHTML = rows.map(({ pub, offer, dist }) => {
     const visit = visits[pub.id];
