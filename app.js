@@ -475,3 +475,79 @@ $("#export").addEventListener("click", async (e) => {
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 render();
+
+/* ---------- Suche ---------- */
+const MAX_HITS = 20;
+let ring = null;
+
+/* macht "Mary Mac’s" = "mary macs" und "Sin É" = "sin e" */
+const plain = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f'\u2018\u2019]/g, "").toLowerCase().trim();
+
+/* Reihenfolge: Name beginnt so, Name enthält es, Straße passt */
+function findPubs(query) {
+  const q = plain(query);
+  if (q.length < 2) return [];
+  const rank = (pub) => {
+    const name = plain(pub.name);
+    if (name.startsWith(q)) return 0;
+    if (name.includes(q)) return 1;
+    return plain(pub.address || "").includes(q) ? 2 : 3;
+  };
+  return PUBS.map((pub) => ({ pub, rank: rank(pub) }))
+    .filter((hit) => hit.rank < 3)
+    .sort((a, b) => a.rank - b.rank || a.pub.name.localeCompare(b.pub.name))
+    .slice(0, MAX_HITS)
+    .map((hit) => hit.pub);
+}
+
+function showHits() {
+  const query = $("#searchInput").value;
+  const hits = findPubs(query);
+  $("#searchResults").hidden = plain(query).length < 2;
+  $("#searchResults").innerHTML = hits.map((pub) => {
+    const offer = best(pub);
+    return `
+    <li><button type="button" class="item" data-id="${esc(pub.id)}">
+      <strong>${visits[pub.id] ? "✓ " : ""}${esc(pub.name)}</strong>
+      <span class="price ${offer ? priceClass(offer.price) : ""}">${offer ? euro(offer.price) : "–"}</span>
+      <span class="meta">${esc(pub.address || "Adresse nicht hinterlegt")}${walk(distance(pub))}</span>
+    </button></li>`;
+  }).join("") || '<li class="empty meta">Kein Pub gefunden.</li>';
+}
+
+function setSearch(open) {
+  $("#search").classList.toggle("open", open);
+  $("#searchOpen").setAttribute("aria-expanded", String(open));
+  if (open) {
+    $("#searchInput").focus();
+    return;
+  }
+  $("#searchInput").value = "";
+  $("#searchInput").blur();
+  $("#searchResults").hidden = true;
+}
+
+$("#searchOpen").addEventListener("click", () => setSearch(true));
+$("#searchClose").addEventListener("click", () => setSearch(false));
+$("#searchInput").addEventListener("input", showHits);
+$("#searchInput").addEventListener("keydown", (e) => { if (e.key === "Escape") setSearch(false); });
+/* Enter auf der Tastatur nimmt den ersten Treffer */
+$("#search form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  $("#searchResults .item")?.click();
+});
+$("#searchResults").addEventListener("click", (e) => {
+  const item = e.target.closest(".item");
+  if (!item) return;
+  const pub = PUBS.find((p) => p.id === item.dataset.id);
+  setSearch(false);
+  /* unter "Besucht" hat ein unbesuchter Pub keinen Marker */
+  if (view === "visited" && !visits[pub.id]) $('[data-view="all"]').click();
+  /* Ring, damit man den Pub nach dem Schließen auf der Karte wiederfindet */
+  ring?.remove();
+  ring = L.circleMarker([pub.lat, pub.lon], { radius: 22, color: "#023240", weight: 4, fill: false, interactive: false }).addTo(map);
+  map.setView([pub.lat, pub.lon], 17);
+  openDetail(pub.id);
+});
+/* Tippen außerhalb schließt die Suche */
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#search")) setSearch(false); });

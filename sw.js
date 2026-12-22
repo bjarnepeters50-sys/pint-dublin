@@ -9,7 +9,7 @@ const LEAFLET = [
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
 ];
 const SHELL = [
-  "./", "index.html", "style.css?v=3", "app.js?v=6", "pubs.js",
+  "./", "index.html", "style.css?v=4", "app.js?v=7", "pubs.js",
   "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png",
 ];
 

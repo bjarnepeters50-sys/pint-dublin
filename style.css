@@ -112,3 +112,30 @@ dialog h3 { font-size: 14px; margin: 16px 0 6px; }
 .row select, .row input, #visitDate, #visitNote { background: var(--card); }
 .tag.best { color: var(--dark); }
 .item .price.stars { color: var(--accent); }
+
+/* ---------- Suche ---------- */
+header { position: relative; }
+.top { flex-wrap: nowrap; }
+.top h1 { margin-right: auto; font-size: 16px; }
+.top .seg { flex: none; }
+.top .seg button { padding-inline: 8px; }
+#search { flex: none; width: 36px; height: 36px; }
+.search-box {
+  position: absolute; right: 12px; z-index: 1100;
+  display: flex; align-items: center; overflow: clip;
+  width: 36px; height: 36px; border-radius: 18px;
+  background: var(--card); border: 1px solid #ffffff66;
+  transition: width .25s;
+}
+#search.open .search-box { width: calc(100% - 24px); border-color: var(--accent); }
+.search-box button { flex: none; width: 34px; height: 34px; display: grid; place-items: center; background: none; border: 0; }
+#searchInput { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 16px; }
+#searchClose { font-size: 22px; }
+#search:not(.open) :is(#searchInput, #searchClose) { visibility: hidden; }
+#searchResults {
+  position: absolute; left: 12px; right: 12px; margin-top: 42px; z-index: 1100;
+  max-height: 45dvh; overflow-y: auto; list-style: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px #0008;
+}
+#searchResults li:last-child .item { border-bottom: 0; }
+#searchResults .empty { padding: 12px; }

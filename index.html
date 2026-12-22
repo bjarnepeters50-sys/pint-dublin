@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
   <header>
@@ -24,6 +24,16 @@
       <div class="seg" role="group" aria-label="Ansicht">
         <button data-view="all" class="on">Alle Pubs</button>
         <button data-view="visited">Besucht<span id="visitCount"></span></button>
+      </div>
+      <div id="search">
+        <form class="search-box" role="search">
+          <button type="button" id="searchOpen" aria-label="Pub suchen" aria-expanded="false">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+          </button>
+          <input type="text" id="searchInput" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Pub oder Straße" aria-label="Pub oder Straße suchen">
+          <button type="button" id="searchClose" aria-label="Suche schließen">×</button>
+        </form>
+        <ul id="searchResults" hidden></ul>
       </div>
     </div>
     <div class="controls" id="filters">
@@ -99,6 +109,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
