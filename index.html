@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Pint-Karte">
+  <meta name="theme-color" content="#14211b">
+  <title>Pint-Karte Dublin</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Pint-Karte Dublin</h1>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Bier">
+        <button data-mode="guinness" class="on">Guinness</button>
+        <button data-mode="cheapest">Billigstes Bier</button>
+      </div>
+      <div class="seg" role="group" aria-label="Sortierung">
+        <button data-sort="price" class="on">Preis</button>
+        <button data-sort="near">Nähe</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="mapwrap">
+      <div id="map"></div>
+      <button id="locate" type="button">Mein Standort</button>
+    </div>
+    <section id="panel">
+      <p id="status"></p>
+      <ol id="list"></ol>
+      <footer>
+        Preise: <a href="https://www.getpint.ie/cheapest/dublin"target="_blank" rel="noopener">GetPint</a>
+        (Community-Meldungen, Stand 22.12.2026) und deine eigenen.
+        Karte und Pubs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+        <button id="export" type="button">Meine Preise kopieren</button>
+      </footer>
+    </section>
+  </main>
+
+  <dialog id="detail">
+    <div id="detailBody"></div>
+    <form id="addForm">
+      <h3>Preis eintragen</h3>
+      <div class="row">
+        <select name="beer" aria-label="Sorte">
+          <option>Guinness</option>
+          <option>Lager</option>
+          <option>Cider</option>
+          <option>Anderes Bier</option>
+        </select>
+        <input name="price" inputmode="decimal" placeholder="€ pro Pint" aria-label="Preis pro Pint in Euro" required>
+        <button type="submit">Speichern</button>
+      </div>
+      <p id="formError" role="alert"></p>
+    </form>
+    <button id="close" type="button">Schließen</button>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="pubs.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
