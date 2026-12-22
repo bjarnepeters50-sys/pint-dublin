@@ -5,16 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Pint-Karte">
-  <meta name="theme-color" content="#14211b">
+  <meta name="theme-color" content="#0b5d3b">
   <title>Pint-Karte Dublin</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
   <header>
-    <h1>Pint-Karte Dublin</h1>
-    <div class="controls">
+    <div class="top">
+      <h1>Pint-Karte Dublin</h1>
+      <div class="seg" role="group" aria-label="Ansicht">
+        <button data-view="all" class="on">Alle Pubs</button>
+        <button data-view="visited">Besucht<span id="visitCount"></span></button>
+      </div>
+    </div>
+    <div class="controls" id="filters">
       <div class="seg" role="group" aria-label="Bier">
         <button data-mode="guinness" class="on">Guinness</button>
         <button data-mode="cheapest">Billigstes Bier</button>
@@ -38,13 +44,32 @@
         Preise: <a href="https://www.getpint.ie/cheapest/dublin"target="_blank" rel="noopener">GetPint</a>
         (Community-Meldungen, Stand 22.12.2026) und deine eigenen.
         Karte und Pubs: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
-        <button id="export" type="button">Meine Preise kopieren</button>
+        <div class="backup">
+          <button id="backupSave" type="button">Sicherung speichern</button>
+          <button id="backupLoad" type="button">Sicherung laden</button>
+          <button id="export" type="button">Als Text kopieren</button>
+          <input type="file" id="backupFile" accept=".txt,.json,text/plain,application/json" hidden>
+        </div>
+        <p id="backupMsg" role="status"></p>
       </footer>
     </section>
   </main>
 
   <dialog id="detail">
     <div id="detailBody"></div>
+    <section>
+      <h3>Mein Besuch</h3>
+      <button id="markVisited" type="button">✓ Als besucht markieren</button>
+      <form id="visitForm" hidden>
+        <label class="rating">Besucht am <input type="date" id="visitDate"></label>
+        <div id="ratings"></div>
+        <p id="total"></p>
+        <textarea id="visitNote" rows="3" maxlength="500" placeholder="Notiz: Wie war der Abend?" aria-label="Notiz zum Besuch"></textarea>
+        <p class="meta">Wird automatisch gespeichert.
+          <button id="removeVisit" type="button">Besuch entfernen</button></p>
+      </form>
+      <p id="visitError" role="alert"></p>
+    </section>
     <form id="addForm">
       <h3>Preis eintragen</h3>
       <div class="row">
@@ -65,6 +90,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>

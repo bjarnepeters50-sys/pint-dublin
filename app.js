@@ -1,6 +1,13 @@
 "use strict";
 
 const STORE = "pintkarte.own.v1";
+const VISITS = "pintkarte.visits.v1";
+const CATEGORIES = [
+  ["mood", "Stimmung"],
+  ["pint", "Pint-Qualität"],
+  ["value", "Preis-Leistung"],
+  ["interior", "Einrichtung"],
+];
 const DUBLIN_AVG = 7.0; // GetPint-Schnitt County Dublin, Stand 22.12.2026
 const OLD_DAYS = 120;
 
@@ -10,21 +17,36 @@ const euro = (n) => "€" + n.toFixed(2).replace(".", ",");
 const ageDays = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso + "T12:00:00")) / 864e5));
 const dateDe = (iso) => iso.split("-").reverse().join(".");
 const priceClass = (p) => (p <= 5.5 ? "good" : p <= 6.5 ? "mid" : "bad");
+const num = (n) => n.toFixed(1).replace(".", ",");
+const today = () => {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+};
 
-let own = loadOwn();
+let own = load(STORE, []);
+let visits = load(VISITS, {}); // { pubId: { date, ratings: {mood: 4, ...}, note } }
+let view = "all";
 let mode = "guinness";
 let sort = "price";
 let position = null;
 let openId = null;
 
-function loadOwn() {
-  try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch { return []; }
+function load(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
 }
-function saveOwn() {
+function store(key, value) {
   try {
-    localStorage.setItem(STORE, JSON.stringify(own));
+    localStorage.setItem(key, JSON.stringify(value));
+    /* bittet den Browser, die Daten nicht von selbst zu löschen */
+    navigator.storage?.persist?.().catch(() => {});
     return true;
   } catch { return false; }
+}
+
+/* Gesamtnote = Schnitt der vergebenen Kategorien, null ohne Bewertung */
+function score(visit) {
+  const given = CATEGORIES.map(([key]) => visit.ratings[key]).filter(Boolean);
+  return given.length ? given.reduce((a, b) => a + b, 0) / given.length : null;
 }
 
 /* Alle Angebote eines Pubs. Ein eigener Eintrag ersetzt ältere derselben Sorte. */
@@ -62,54 +84,167 @@ function ranked() {
   return rows.sort(sort === "near" && position ? (a, b) => a.dist - b.dist : byPrice);
 }
 
+/* Besuchte Pubs, beste Note zuerst */
+function visited() {
+  return PUBS.filter((p) => visits[p.id])
+    .map((pub) => ({ pub, visit: visits[pub.id], score: score(visits[pub.id]), dist: distance(pub) }))
+    .sort((a, b) => (b.score || 0) - (a.score || 0) || b.visit.date.localeCompare(a.visit.date));
+}
+
 const map = L.map("map", { preferCanvas: true }).setView([53.3455, -6.2655], 14);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
 }).addTo(map);
 const dots = L.layerGroup().addTo(map);
-const prices = L.layerGroup().addTo(map);
+const markers = L.layerGroup().addTo(map);
 let me = null;
 
+function addMarker(pub, label, classes, rank) {
+  const icon = L.divIcon({ className: "marker", iconSize: [0, 0], html: `<span class="${classes}">${label}</span>` });
+  L.marker([pub.lat, pub.lon], { icon, title: pub.name, zIndexOffset: rank })
+    .on("click", () => openDetail(pub.id))
+    .addTo(markers);
+}
+
 function render() {
+  dots.clearLayers();
+  markers.clearLayers();
+  const count = Object.keys(visits).length;
+  $("#visitCount").textContent = count ? ` (${count})` : "";
+  $("#filters").hidden = view === "visited";
+  if (view === "visited") renderVisited();
+  else renderPrices();
+}
+
+function renderPrices() {
   const rows = ranked();
   const priced = new Set(rows.map((r) => r.pub.id));
   const min = rows.length ? Math.min(...rows.map((r) => r.offer.price)) : 0;
 
-  dots.clearLayers();
   PUBS.filter((p) => !priced.has(p.id)).forEach((p) => {
-    L.circleMarker([p.lat, p.lon], { radius: 5, color: "#66706a", weight: 1, fillOpacity: 0.6 })
-      .on("click", () => openDetail(p.id))
-      .addTo(dots);
+    const style = visits[p.id]
+      ? { radius: 7, color: "#fff", weight: 2, fillColor: "#f28c28", fillOpacity: 1 }
+      : { radius: 5, color: "#5f7367", weight: 1, fillOpacity: 0.6 };
+    L.circleMarker([p.lat, p.lon], style).on("click", () => openDetail(p.id)).addTo(dots);
   });
 
-  prices.clearLayers();
   rows.forEach(({ pub, offer }) => {
     const stale = ageDays(offer.date) > OLD_DAYS ? " stale" : "";
-    const icon = L.divIcon({
-      className: "marker",
-      iconSize: [0, 0],
-      html: `<span class="${priceClass(offer.price)}${stale}">${euro(offer.price)}</span>`,
-    });
-    L.marker([pub.lat, pub.lon], { icon, title: pub.name, zIndexOffset: Math.round((20 - offer.price) * 100) })
-      .on("click", () => openDetail(pub.id))
-      .addTo(prices);
+    const seen = visits[pub.id] ? " visited" : "";
+    addMarker(pub, (seen ? "✓ " : "") + euro(offer.price), priceClass(offer.price) + stale + seen, Math.round((20 - offer.price) * 100));
   });
 
   $("#status").textContent =
-    `${rows.length} Pubs mit Preis, ${PUBS.length - rows.length} ohne (graue Punkte). Gestrichelt = Meldung älter als ${OLD_DAYS} Tage.`;
+    `${rows.length} Pubs mit Preis, ${PUBS.length - rows.length} ohne (Punkte). Gestrichelt = Meldung älter als ${OLD_DAYS} Tage. Orange = besucht.`;
 
-  $("#list").innerHTML = rows.map(({ pub, offer, dist }) => `
+  $("#list").innerHTML = rows.map(({ pub, offer, dist }) => {
+    const visit = visits[pub.id];
+    const note = visit ? score(visit) : null;
+    return `
     <li><button class="item" data-id="${esc(pub.id)}">
       <span><strong>${esc(pub.name)}</strong>
         ${offer.price === min ? '<span class="tag best">Bestpreis</span>' : ""}
+        ${visit ? `<span class="tag seen">✓ besucht${note ? ` · ${num(note)} ★` : ""}</span>` : ""}
         ${offer.mine ? '<span class="tag own">dein Preis</span>' : ""}
         ${ageDays(offer.date) > OLD_DAYS ? '<span class="tag old">alt</span>' : ""}</span>
       <span class="price ${priceClass(offer.price)}">${euro(offer.price)}<small>${esc(offer.beer)}</small></span>
       <span class="meta">${esc(pub.address || "")}${walk(dist)}</span>
+    </button></li>`;
+  }).join("");
+}
+
+function renderVisited() {
+  const rows = visited();
+  rows.forEach(({ pub, score: s }) => addMarker(pub, s ? `★ ${num(s)}` : "✓", "visited", Math.round((s || 0) * 100)));
+
+  const rated = rows.filter((r) => r.score);
+  const avg = rated.length ? rated.reduce((a, r) => a + r.score, 0) / rated.length : null;
+  $("#status").textContent = rows.length
+    ? `${rows.length} ${rows.length === 1 ? "Pub" : "Pubs"} besucht${avg ? ` · im Schnitt ${num(avg)} ★` : ""}. Beste Bewertung zuerst.`
+    : "Noch kein Pub besucht. Tippe unter „Alle Pubs“ auf einen Pub und markiere ihn als besucht.";
+
+  $("#list").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => `
+    <li><button class="item" data-id="${esc(pub.id)}">
+      <span><strong>${i + 1}. ${esc(pub.name)}</strong></span>
+      <span class="price stars">${s ? `${num(s)} ★` : "–"}<small>${dateDe(visit.date)}</small></span>
+      <span class="meta">${visit.note ? esc(visit.note) : esc(pub.address || "")}${walk(dist)}</span>
     </button></li>`).join("");
 }
 
+/* ---------- Mein Besuch ---------- */
+function renderVisit() {
+  const visit = visits[openId];
+  $("#markVisited").hidden = Boolean(visit);
+  $("#visitForm").hidden = !visit;
+  $("#visitError").textContent = "";
+  if (!visit) return;
+  $("#visitDate").value = visit.date;
+  $("#visitNote").value = visit.note;
+  renderStars();
+}
+
+function renderStars() {
+  const visit = visits[openId];
+  const total = score(visit);
+  $("#total").textContent = total ? `Gesamt: ${num(total)} ★` : "Noch nicht bewertet";
+  document.querySelectorAll("#ratings button").forEach((b) => {
+    const filled = Number(b.dataset.value) <= (visit.ratings[b.dataset.key] || 0);
+    b.classList.toggle("filled", filled);
+    b.textContent = filled ? "★" : "☆";
+    b.setAttribute("aria-pressed", String(Number(b.dataset.value) === visit.ratings[b.dataset.key]));
+  });
+}
+
+function saveVisits() {
+  $("#visitError").textContent = store(VISITS, visits)
+    ? ""
+    : "Speichern nicht möglich (privater Modus?). Der Besuch ist nach dem Neuladen weg.";
+}
+
+$("#ratings").innerHTML = CATEGORIES.map(([key, label]) => `
+  <div class="rating"><span>${label}</span><span>
+    ${[1, 2, 3, 4, 5].map((v) => `<button type="button" data-key="${key}" data-value="${v}" aria-label="${label}: ${v} von 5">☆</button>`).join("")}
+  </span></div>`).join("");
+
+$("#markVisited").addEventListener("click", () => {
+  visits[openId] = { date: today(), ratings: {}, note: "" };
+  renderVisit();
+  saveVisits();
+  render();
+});
+$("#ratings").addEventListener("click", (e) => {
+  const { key, value } = e.target.dataset;
+  if (!key) return;
+  const ratings = visits[openId].ratings;
+  /* nochmal auf denselben Stern tippen löscht die Kategorie */
+  if (ratings[key] === Number(value)) delete ratings[key];
+  else ratings[key] = Number(value);
+  renderStars();
+  saveVisits();
+  render();
+});
+$("#visitDate").addEventListener("change", (e) => {
+  if (!e.target.value) return;
+  visits[openId].date = e.target.value;
+  saveVisits();
+  render();
+});
+$("#visitNote").addEventListener("input", (e) => {
+  visits[openId].note = e.target.value;
+  saveVisits();
+  if (view === "visited") render();
+});
+$("#removeVisit").addEventListener("click", () => {
+  if (!confirm("Besuch samt Bewertung und Notiz löschen?")) return;
+  delete visits[openId];
+  renderVisit();
+  saveVisits();
+  render();
+});
+$("#visitForm").addEventListener("submit", (e) => e.preventDefault());
+
+/* ---------- Detailansicht ---------- */
 function openDetail(id) {
   const pub = PUBS.find((p) => p.id === id);
   if (!pub) return;
@@ -132,9 +267,11 @@ function openDetail(id) {
     <a class="route" target="_blank" rel="noopener"
        href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(pub.name + ", " + (pub.address || "") + " Dublin")}">Route in Google Maps</a>`;
   $("#formError").textContent = "";
+  renderVisit();
   if (!$("#detail").open) {
     $("#addForm").reset();
     $("#detail").showModal();
+    $("#detail").scrollTop = 0;
   }
 }
 
@@ -146,10 +283,8 @@ $("#addForm").addEventListener("submit", (e) => {
     $("#formError").textContent = "Bitte einen Preis zwischen 1 und 20 € eingeben.";
     return;
   }
-  const now = new Date();
-  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
-  own.push({ pub: openId, beer: f.beer.value, price, date, ts: now.getTime() });
-  const saved = saveOwn();
+  own.push({ pub: openId, beer: f.beer.value, price, date: today(), ts: Date.now() });
+  const saved = store(STORE, own);
   f.price.value = "";
   render();
   openDetail(openId);
@@ -160,7 +295,7 @@ $("#detailBody").addEventListener("click", (e) => {
   const ts = e.target.dataset.del;
   if (!ts || !confirm("Deinen Preis löschen?")) return;
   own = own.filter((o) => String(o.ts) !== ts);
-  saveOwn();
+  store(STORE, own);
   render();
   openDetail(openId);
 });
@@ -179,6 +314,15 @@ $("#detail").addEventListener("click", (e) => { if (e.target === e.currentTarget
 function setActive(attr, value) {
   document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle("on", b.dataset[attr] === value));
 }
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => {
+  view = b.dataset.view;
+  setActive("view", view);
+  $("#panel").scrollTop = 0;
+  render();
+  /* Karte auf die besuchten Pubs zoomen, damit keiner außerhalb liegt */
+  const spots = view === "visited" ? visited().map((r) => [r.pub.lat, r.pub.lon]) : [];
+  if (spots.length) map.fitBounds(spots, { padding: [40, 40], maxZoom: 16 });
+}));
 document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   mode = b.dataset.mode;
   setActive("mode", mode);
@@ -217,14 +361,77 @@ map.on("locationerror", () => {
 });
 $("#locate").addEventListener("click", () => locate(true));
 
+/* ---------- Sicherung ---------- */
+const say = (text) => { $("#backupMsg").textContent = text; };
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
+/* Nur übernehmen, was die App selbst so geschrieben haben kann */
+function readBackup(text) {
+  const data = JSON.parse(text);
+  if (data?.app !== "pintkarte") throw new Error("fremde Datei");
+  const prices = (data.own || [])
+    .filter((o) => typeof o.pub === "string" && typeof o.beer === "string" && o.price >= 1 && o.price <= 20 && isDate(o.date) && Number.isFinite(o.ts))
+    .map((o) => ({ pub: o.pub, beer: o.beer, price: Number(o.price), date: o.date, ts: o.ts }));
+  const seen = Object.entries(data.visits || {})
+    .filter(([, v]) => v && isDate(v.date))
+    .map(([id, v]) => {
+      const ratings = {};
+      CATEGORIES.forEach(([key]) => { if ([1, 2, 3, 4, 5].includes(v.ratings?.[key])) ratings[key] = v.ratings[key]; });
+      return [id, { date: v.date, ratings, note: String(v.note || "").slice(0, 500) }];
+    });
+  return { prices, visits: Object.fromEntries(seen) };
+}
+
+$("#backupSave").addEventListener("click", async () => {
+  if (!own.length && !Object.keys(visits).length) return say("Noch nichts zu sichern.");
+  const json = JSON.stringify({ app: "pintkarte", version: 1, own, visits }, null, 1);
+  const file = new File([json], `pint-sicherung-${today()}.txt`, { type: "text/plain" });
+  /* Am Handy öffnet sich das Teilen-Menü (Dateien, Drive, Mail), sonst normaler Download */
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return say("Sicherung geteilt.");
+    } catch (err) {
+      if (err.name === "AbortError") return say("Abgebrochen, nichts gesichert.");
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  say(`Heruntergeladen: ${file.name}`);
+});
+
+$("#backupLoad").addEventListener("click", () => $("#backupFile").click());
+$("#backupFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  let backup;
+  try { backup = readBackup(await file.text()); } catch { return say("Das ist keine Sicherung aus dieser App."); }
+  const count = Object.keys(backup.visits).length;
+  if (!confirm(`${count} Besuche und ${backup.prices.length} Preise laden? Bei Pubs, die schon eingetragen sind, gilt die Sicherung.`)) return;
+  const known = new Set(own.map((o) => `${o.pub}|${o.ts}`));
+  own = own.concat(backup.prices.filter((o) => !known.has(`${o.pub}|${o.ts}`)));
+  visits = { ...visits, ...backup.visits };
+  const saved = [store(STORE, own), store(VISITS, visits)].every(Boolean);
+  render();
+  say(saved ? "Sicherung geladen." : "Geladen, aber Speichern nicht möglich (privater Modus?).");
+});
+
 $("#export").addEventListener("click", async (e) => {
-  const text = own.map((o) => {
-    const pub = PUBS.find((p) => p.id === o.pub);
-    return `${pub ? pub.name : o.pub}; ${o.beer}; ${euro(o.price)}; ${dateDe(o.date)}`;
-  }).join("\n");
+  const name = (id) => PUBS.find((p) => p.id === id)?.name || id;
+  const lines = [
+    ...own.map((o) => `Preis; ${name(o.pub)}; ${o.beer}; ${euro(o.price)}; ${dateDe(o.date)}`),
+    ...Object.entries(visits).map(([id, v]) => {
+      const stars = CATEGORIES.filter(([key]) => v.ratings[key]).map(([key, label]) => `${label} ${v.ratings[key]}/5`);
+      return ["Besuch", name(id), dateDe(v.date), ...stars, v.note.replace(/\s+/g, " ")].filter(Boolean).join("; ");
+    }),
+  ];
   try {
-    if (!text) { e.target.textContent = "Noch keine eigenen Preise"; return; }
-    await navigator.clipboard.writeText(text);
+    if (!lines.length) { e.target.textContent = "Noch keine eigenen Einträge"; return; }
+    await navigator.clipboard.writeText(lines.join("\n"));
     e.target.textContent = "Kopiert";
   } catch { e.target.textContent = "Kopieren nicht möglich"; }
 });
