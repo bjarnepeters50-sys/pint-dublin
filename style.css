@@ -95,7 +95,7 @@ textarea { display: block; width: 100%; margin: 8px 0; resize: vertical; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .row select, .row input { flex: 1 1 120px; min-width: 0; }
 .row .primary { margin-top: 0; }
-:is(#formError, #visitError, #hallError, #profileError) { color: var(--bad); font-size: 14px; }
+:is(#formError, #visitError, #hallError, #profileError, #friendsError) { color: var(--bad); font-size: 14px; }
 
 /* ---------- Kopfzeile und Suche ---------- */
 header { position: relative; z-index: 20; padding: calc(10px + env(safe-area-inset-top)) var(--gap) 10px; }
@@ -330,6 +330,13 @@ dialog h2 { font-size: 24px; }
 #rankList span:last-child { white-space: nowrap; }
 #rankList .done { color: var(--text); }
 #rankList .now { color: var(--good); font-weight: 600; }
+
+/* Rangliste mit Freunden */
+#friendsList .item.me { background: var(--accent-soft); }
+#friendsList .lead { overflow: hidden; }
+#friendsList img { width: 100%; height: 100%; object-fit: cover; }
+#friendsMsg:not(:empty) { margin: 8px 4px 0; }
+#friendsLeave { display: block; margin: 12px auto 0; color: var(--bad); }
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .tiles .card { margin: 0; color: var(--muted); font-size: 14px; }

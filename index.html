@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body data-screen="map">
   <header>
@@ -102,6 +102,17 @@
         </details>
       </div>
 
+      <section id="friends" aria-labelledby="friendsTitle" hidden>
+        <h3 id="friendsTitle">Rangliste</h3>
+        <div id="friendsIntro" class="card">
+          <p>Wer von euch hat die meisten Pints?</p>
+          <button id="friendsJoin" type="button" class="primary">Mit Code beitreten</button>
+        </div>
+        <ol id="friendsList" class="card list"></ol>
+        <p id="friendsMsg" class="meta" role="status"></p>
+        <button id="friendsLeave" type="button" class="pill" hidden>Gruppe verlassen</button>
+      </section>
+
       <div class="tiles">
         <div class="card"><b id="tilePints"></b>Pints</div>
         <div class="card"><b id="tilePubs"></b>Pubs</div>
@@ -143,7 +154,7 @@
         <p id="settingsMsg" role="status"></p>
       </form>
       <h3>Sicherung</h3>
-      <p class="meta">Profil, Besuche, Preise und Hall of Fame liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</p>
+      <p class="meta">Profil, Besuche, Preise und Hall of Fame liegen auf diesem Gerät, in die Rangliste kommen nur Name, Bild und Zahlen. Speichere ab und zu eine Sicherung.</p>
       <div class="card list backup">
         <button id="backupSave" type="button">Sicherung speichern</button>
         <button id="backupLoad" type="button">Sicherung laden</button>
@@ -266,9 +277,23 @@
     </form>
   </dialog>
 
+  <dialog id="friendsDialog" aria-labelledby="friendsDialogTitle">
+    <h2 id="friendsDialogTitle">Rangliste beitreten</h2>
+    <form id="friendsForm">
+      <label class="field">Code
+        <input type="text" id="friendsCode" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" required>
+      </label>
+      <p class="meta">Alle in der Gruppe sehen deinen Nutzernamen, dein Bild und wie viele Pints und Pubs du hast. Besuche, Notizen und Orte bleiben auf deinem Handy.</p>
+      <p id="friendsError" role="alert"></p>
+      <button type="submit" id="friendsSubmit" class="primary">Beitreten</button>
+      <button type="button" id="friendsCancel" class="secondary">Abbrechen</button>
+    </form>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
+  <script src="friends.js?v=1"></script>
 </body>
 </html>

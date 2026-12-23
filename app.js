@@ -1008,6 +1008,7 @@ function renderProfile() {
     ["Dublin entdeckt", `${rows.length} von ${PUBS.length} Pubs`],
   ];
   $("#facts").innerHTML = facts.map(([label, value]) => `<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("");
+  window.friendsChanged?.(); // Rangliste in friends.js, lädt erst nach dieser Datei
 }
 
 let profileDraft = null;
