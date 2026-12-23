@@ -186,8 +186,9 @@ let sheet = "half";
 
 function sheetHeight(state) {
   const room = $("main").clientHeight;
-  if (state === "peek") return $("#grip").offsetHeight;
-  return state === "half" ? Math.round(room * 0.45) : room - $("header").offsetHeight;
+  const nav = document.body.clientHeight - $("#menu").offsetTop; // so viel verdeckt die schwebende Menüleiste
+  if (state === "peek") return $("#grip").offsetHeight + nav;
+  return state === "half" ? Math.round((room - nav) * 0.45) + nav : room - $("header").offsetHeight;
 }
 function setSheet(state) {
   sheet = state;
@@ -304,7 +305,7 @@ function renderMarkers(rows) {
     const level = priceClass(offer.price);
     const seen = Boolean(visits[pub.id]);
     if (!allLabels && level !== "good" && !seen && !offer.mine) {
-      addDot(pub, { radius: 6, color: cssColor("--card"), weight: 1, fillColor: cssColor(`--${level}`), fillOpacity: 1 });
+      addDot(pub, { radius: 6, color: cssColor("--bg"), weight: 1, fillColor: cssColor(`--${level}`), fillOpacity: 1 });
       return;
     }
     const stale = ageDays(offer.date) > OLD_DAYS ? " stale" : "";

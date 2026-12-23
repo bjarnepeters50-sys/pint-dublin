@@ -3,8 +3,11 @@
 :root {
   color-scheme: dark;
   --bg: #0b0f0e;          /* Hintergrund */
-  --card: #161c1a;        /* Karten und Listen */
-  --raised: #232b28;      /* Eingabefelder und runde Knöpfe auf Karten */
+  --card: #ffffff12;      /* Karten und Listen: Milchglas ohne Unschärfe */
+  --raised: #ffffff1c;    /* Eingabefelder und runde Knöpfe auf Karten */
+  --glass: #2b3733a6;     /* schwebende Glasflächen, die letzten zwei Zeichen sind die Deckkraft */
+  --edge: inset 0 0 0 1px #ffffff17, inset 0 1px 0 #ffffff24; /* Lichtkante am Glas */
+  --solid: #1b2220;       /* Preisschilder auf der Karte, deckend */
   --text: #ffffff;
   --muted: #98a39f;       /* Nebentexte */
   --line: #ffffff14;      /* feine Trennlinien */
@@ -15,6 +18,10 @@
   --good: #a5dbb3; --mid: #f9c280; --bad: #ff7d76;  /* Preisstufen */
   --radius: 20px;
   --gap: 16px;
+  /* Menüleiste: Höhe, Abstand nach unten und der Platz, den sie insgesamt verdeckt */
+  --nav-height: 62px;
+  --nav-bottom: max(12px, env(safe-area-inset-bottom) - 10px);
+  --nav: calc(var(--nav-height) + var(--nav-bottom) + 12px);
 }
 
 [hidden] { display: none !important; }
@@ -22,7 +29,12 @@
 html, body { height: 100%; }
 body {
   display: flex; flex-direction: column; height: 100dvh; position: relative;
-  background: var(--bg); color: var(--text);
+  /* zwei weiche Lichter, damit das Glas etwas zum Durchscheinen hat */
+  background:
+    radial-gradient(95% 45% at 0% 38%, #0b5a6b80, #0b5a6b00),
+    radial-gradient(90% 45% at 100% 88%, #90ae9738, #90ae9700),
+    var(--bg);
+  color: var(--text);
   font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
@@ -39,6 +51,18 @@ h3 { font-size: 14px; font-weight: 600; color: var(--muted); margin: 24px 4px 8p
 
 svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
+/* ---------- Glas ----------
+   Nur Flächen, die über etwas schweben, bekommen echte Unschärfe. Sie kostet Rechenleistung,
+   deshalb haben Karten, Listen und Preisschilder keine. Die Werte stehen direkt hier und nicht
+   in einer Variable, weil ältere iPhones sie dort nicht lesen. */
+#menu, #panel::before, .search-box, #searchResults, .seg, #locate, .leaflet-bar, dialog {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(22px) saturate(170%) brightness(.8);
+  backdrop-filter: blur(22px) saturate(170%) brightness(.8);
+  box-shadow: var(--edge), 0 8px 28px #0007;
+}
+.card, .pint, .secondary, .pill, .round { box-shadow: var(--edge); }
+
 /* ---------- Bausteine ---------- */
 .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-top: 12px; }
 .card.list { padding: 4px 0; overflow: hidden; }
@@ -49,7 +73,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
   border-radius: 25px; font-weight: 600; text-align: center; text-decoration: none;
   transition: transform .12s, opacity .12s;
 }
-.primary { background: var(--accent); color: var(--on-accent); }
+.primary { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 1px 0 #ffffff59, 0 6px 20px #90ae9733; }
 .secondary { background: var(--raised); color: var(--text); }
 .secondary.danger { color: var(--bad); }
 .pill { background: var(--raised); border-radius: 18px; min-height: 36px; padding: 7px 16px; font-size: 14px; font-weight: 600; }
@@ -81,7 +105,6 @@ header { position: relative; z-index: 20; padding: calc(10px + env(safe-area-ins
   position: absolute; right: var(--gap); z-index: 1100;
   display: flex; align-items: center; overflow: clip;
   width: 44px; height: 44px; border-radius: 22px;
-  background: var(--card); box-shadow: 0 4px 16px #0006;
   transition: width .28s cubic-bezier(.3, .8, .3, 1);
 }
 #search.open .search-box { width: calc(100% - 2 * var(--gap)); }
@@ -93,13 +116,13 @@ header { position: relative; z-index: 20; padding: calc(10px + env(safe-area-ins
 #searchResults {
   position: absolute; left: var(--gap); right: var(--gap); margin-top: 52px; z-index: 1100;
   max-height: 45dvh; overflow-y: auto; padding: 4px 0;
-  background: var(--card); border-radius: var(--radius); box-shadow: 0 16px 40px #000a;
+  border-radius: var(--radius); --glass: #1b2421d9; /* deckender, darunter liegt oft Text */
 }
 .empty { padding: 16px; }
 
 .controls { display: flex; gap: 8px; margin-top: 8px; }
-.seg { display: flex; padding: 3px; border-radius: 20px; background: var(--card); box-shadow: 0 4px 16px #0006; }
-.seg button { position: relative; min-height: 34px; padding: 6px 14px; border-radius: 17px; font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.seg { display: flex; padding: 3px; border-radius: 20px; }
+.seg button { position: relative; min-height: 34px; padding: 6px 14px; border-radius: 17px; font-size: 14px; font-weight: 600; color: #c3ccc8; white-space: nowrap; }
 .seg button::after { content: ""; position: absolute; inset: -5px 0; } /* Tippfläche 44px hoch, ohne dass der Knopf wächst */
 .seg button.on { background: var(--accent); color: var(--on-accent); }
 
@@ -115,28 +138,36 @@ main { --sheet: 45%; position: relative; flex: 1; display: flex; flex-direction:
 .leaflet-container .leaflet-control-attribution { background: #0b0f0ecc; color: var(--muted); font-size: 11px; padding: 1px 8px; border-radius: 0 8px 0 0; }
 .leaflet-container .leaflet-control-attribution a { color: inherit; }
 .leaflet-touch .leaflet-bar, .leaflet-bar { border: 0; border-radius: 14px; overflow: hidden; }
-.leaflet-bar a, .leaflet-bar a:hover { background: var(--card); color: var(--text); border-color: var(--line); }
+.leaflet-bar a, .leaflet-bar a:hover { background: none; color: var(--text); border-color: var(--line); }
 
 [data-screen="map"] header {
   position: absolute; inset: 0 0 auto; pointer-events: none;
-  background: linear-gradient(#0b0f0ef2, #0b0f0eb3 60%, #0b0f0e00);
+  background: linear-gradient(#0b0f0ee6, #0b0f0e80 60%, #0b0f0e00);
 }
 [data-screen="map"] header :is(#search, .seg) { pointer-events: auto; }
 
 #panel {
   position: absolute; inset: auto 0 0; z-index: 10; height: var(--sheet);
   display: flex; flex-direction: column;
-  background: var(--card); border-radius: 24px 24px 0 0; box-shadow: 0 -8px 32px #0007;
   transition: height .28s cubic-bezier(.3, .8, .3, 1);
 }
+/* Das Glas liegt in einer eigenen Ebene, sonst könnte der Standortknopf darüber die Karte nicht durchscheinen lassen */
+#panel::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 28px 28px 0 0; --glass: #1a2320a3; }
 .dragging :is(#panel, .leaflet-bottom) { transition: none; }
 #grip { flex: none; padding: 0 var(--gap) 10px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #gripBar { display: block; width: 100%; height: 22px; }
 #gripBar::before { content: ""; display: block; width: 36px; height: 5px; margin: auto; border-radius: 3px; background: #ffffff66; }
 #grip h2 { font-size: 20px; }
-#sheetBody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#sheetBody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--nav); scroll-padding-bottom: var(--nav); transition: opacity .2s; }
+/* Inhalt läuft unter der Menüleiste weich aus */
+#sheetBody, .page {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - var(--nav)), #0000);
+  mask-image: linear-gradient(#000 calc(100% - var(--nav)), #0000);
+}
+/* ganz unten bleibt nur der Titel stehen, hinter der Menüleiste soll kein Text hervorschauen */
+[data-sheet="peek"]:not(.dragging) #sheetBody { opacity: 0; visibility: hidden; }
 #legend { padding: 2px var(--gap) 8px; font-size: 12px; }
-#locate { position: absolute; right: var(--gap); top: -60px; background: var(--card); box-shadow: 0 4px 16px #0006; }
+#locate { position: absolute; right: var(--gap); top: -60px; }
 [data-sheet="full"] #locate { visibility: hidden; }
 
 /* ---------- Listenzeilen ---------- */
@@ -165,31 +196,41 @@ main { --sheet: 45%; position: relative; flex: 1; display: flex; flex-direction:
 .marker { background: none; border: 0; }
 .marker span {
   position: absolute; transform: translate(-50%, -50%); white-space: nowrap;
-  background: var(--card); border: 1px solid #ffffff2e; border-radius: 14px;
+  background: var(--solid); border: 1px solid #ffffff2e; border-radius: 14px;
   padding: 3px 9px; font: 600 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px #0008;
 }
 .marker span.stale { border: 1px dashed currentColor; }
 .marker span.visited { background: var(--accent); color: var(--on-accent); }
 
-/* ---------- Menüleiste ---------- */
+/* ---------- Menüleiste ----------
+   schwebt über dem Inhalt. Seiten und Liste halten unten mit --nav Platz frei. */
 #menu {
-  position: relative; z-index: 15; display: flex; background: var(--card);
-  border-top: 1px solid var(--line); padding: 0 4px env(safe-area-inset-bottom);
+  position: absolute; z-index: 15; left: var(--gap); right: var(--gap); bottom: var(--nav-bottom);
+  display: flex; height: var(--nav-height); max-width: 420px; margin: 0 auto; padding: 5px;
+  border-radius: calc(var(--nav-height) / 2);
 }
+/* heller Fleck hinter dem aktiven Knopf, --tab ist dessen Position von 0 bis 3 */
+#menu::before {
+  content: ""; position: absolute; inset: 5px auto 5px 5px; width: calc((100% - 10px) / 4);
+  border-radius: calc(var(--nav-height) / 2 - 5px); background: #ffffff1f; box-shadow: var(--edge);
+  transform: translateX(calc(var(--tab, 0) * 100%)); transition: transform .35s cubic-bezier(.3, 1.25, .5, 1);
+}
+#menu:has([data-view="visited"].on) { --tab: 1; }
+#menu:has([data-view="hall"].on) { --tab: 2; }
+#menu:has([data-view="profile"].on) { --tab: 3; }
 #menu button {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 9px 2px 8px; font-size: 11px; font-weight: 500; color: var(--muted);
+  position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 11px; font-weight: 500; color: #e3e8e6; white-space: nowrap;
 }
 #menu button.on { color: var(--text); font-weight: 600; }
-#menu button.on svg { color: var(--accent); }
-
+#menu button.on svg { color: var(--good); }
+#menu button:active svg { transform: scale(.9); }
 /* ---------- Seiten ---------- */
-.page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 640px; margin: 0 auto; padding: 4px var(--gap) 32px; }
+.page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; max-width: 640px; margin: 0 auto; padding: 4px var(--gap) calc(var(--nav) + 12px); scroll-padding-bottom: var(--nav); }
 .page > h2 + .meta { margin-top: 4px; font-size: 14px; }
 .page a { color: var(--accent); }
 .back { display: flex; align-items: center; gap: 14px; }
-.back .round { background: var(--card); }
 
 /* ---------- Einstellungen ---------- */
 .card .field + .field { border-top: 1px solid var(--line); }
@@ -201,20 +242,26 @@ main { --sheet: 45%; position: relative; flex: 1; display: flex; flex-direction:
 
 /* ---------- Fenster von unten ---------- */
 dialog {
-  --card: #222a27; --raised: #303a36; /* eine Stufe heller, damit sich Karten abheben */
-  margin: auto auto 0; width: 100%; max-width: 520px; max-height: 90dvh; overflow-y: auto; overscroll-behavior: contain;
-  border: 0; border-radius: 28px 28px 0 0; background: #161c1a; color: var(--text);
-  padding: 20px var(--gap) calc(20px + env(safe-area-inset-bottom));
+  --glass: #18201dd1; /* deckender, damit Text darauf gut lesbar bleibt */
+  margin: auto auto 8px; width: calc(100% - 16px); max-width: 520px; max-height: calc(92dvh - 8px); overflow-y: auto; overscroll-behavior: contain;
+  border: 0; border-radius: 32px; color: var(--text);
+  padding: 20px var(--gap);
 }
 dialog[open] { animation: rise .28s cubic-bezier(.3, .8, .3, 1); }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
-dialog::backdrop { background: #000a; }
+dialog::backdrop { background: #0006; }
 dialog h2 { font-size: 24px; }
 #detail { padding-top: 0; }
 /* bleibt beim Scrollen oben stehen */
 .bar {
   position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  margin: 0 calc(-1 * var(--gap)); padding: 16px var(--gap) 10px; background: #161c1a;
+  margin: 0 calc(-1 * var(--gap)); padding: 16px var(--gap) 10px;
+}
+/* Unschärfe hinter dem Titel, läuft nach unten weich aus */
+.bar::before {
+  content: ""; position: absolute; inset: 0 0 -14px; z-index: -1; background: #18201dcc;
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  -webkit-mask-image: linear-gradient(#000 70%, #0000); mask-image: linear-gradient(#000 70%, #0000);
 }
 .bar h2 { min-width: 0; overflow-wrap: anywhere; }
 #detailBody > .saving { margin-top: 6px; font-size: 14px; }
@@ -256,9 +303,8 @@ dialog h2 { font-size: 24px; }
 #hallHits { max-height: 30dvh; overflow-y: auto; background: var(--card); border-radius: 14px; }
 
 /* ---------- Profil ---------- */
-.cover { position: relative; height: 140px; margin: -4px calc(-1 * var(--gap)) 0; background: linear-gradient(160deg, var(--accent), var(--dark) 70%); }
+.cover { -webkit-mask-image: linear-gradient(#000 45%, #0000); mask-image: linear-gradient(#000 45%, #0000); position: relative; height: 140px; margin: -4px calc(-1 * var(--gap)) 0; background: linear-gradient(160deg, var(--accent), var(--dark) 70%); }
 .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.cover::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(#0b0f0e00, var(--bg)); }
 .cover .round { position: absolute; z-index: 1; top: 12px; right: var(--gap); background: #0b0f0e99; }
 .who { display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .avatar {
@@ -266,13 +312,12 @@ dialog h2 { font-size: 24px; }
   display: grid; place-items: center; background: var(--accent); color: var(--on-accent);
   font-size: 40px; font-weight: 700;
 }
-.cover + .who .avatar { margin-top: -56px; box-shadow: 0 0 0 4px var(--bg); }
+.cover + .who .avatar { margin-top: -56px; box-shadow: 0 0 0 4px #ffffff29, 0 8px 28px #0008; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 #profileName { font-size: 24px; overflow-wrap: anywhere; text-align: center; }
-#profileEdit { background: var(--card); }
 #profileNoPhoto { color: var(--bad); }
 
-.rank { margin-top: 20px; background: linear-gradient(135deg, var(--dark), #0a4a52); }
+.rank { margin-top: 20px; background: linear-gradient(135deg, #04485cb3, #0d6a72a6); }
 .rank .meta { color: #ffffffb8; }
 #rankName { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
 #rankBar { appearance: none; display: block; width: 100%; height: 8px; margin: 14px 0 8px; border: 0; border-radius: 4px; overflow: hidden; background: #ffffff2e; }
@@ -304,14 +349,18 @@ dialog h2 { font-size: 24px; }
 @media (max-width: 359px) {
   .seg button { padding-inline: 9px; font-size: 13px; }
   .rating button { width: 28px; }
+  #menu button { font-size: 10px; }
 }
 
 /* breite Bildschirme: Karte links, Liste fest rechts daneben */
 @media (min-width: 800px) {
   main { --sheet: 0px !important; flex-direction: row; }
-  [data-screen="map"] header { position: relative; background: var(--bg); }
+  [data-screen="map"] header { position: relative; background: none; }
   #mapwrap { position: relative; inset: auto; flex: 1; }
-  #panel { position: relative; inset: auto; flex: 0 0 400px; height: auto; border-radius: 0; box-shadow: none; }
+  #panel { position: relative; inset: auto; flex: 0 0 400px; height: auto; }
+  #panel::before { border-radius: 0; }
+  [data-screen="map"] #menu { right: calc(400px + var(--gap)); } /* mittig unter der Karte, nicht über der Liste */
+  [data-sheet="peek"] #sheetBody { opacity: 1 !important; visibility: visible !important; }
   #grip { padding-top: 16px; cursor: auto; }
   #gripBar { display: none; }
   #locate { top: auto; bottom: 24px; right: calc(100% + 16px); }
@@ -320,4 +369,9 @@ dialog h2 { font-size: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before { transition: none !important; animation: none !important; }
+}
+
+/* Bedienungshilfe "Transparenz reduzieren" */
+@media (prefers-reduced-transparency: reduce) {
+  :root, dialog, #panel::before, #searchResults { --glass: #1b2220; }
 }
