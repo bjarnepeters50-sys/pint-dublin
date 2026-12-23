@@ -8,23 +8,23 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Find your Pint">
-  <meta name="theme-color" content="#023240">
+  <meta name="theme-color" content="#0b0f0e">
   <title>Find your Pint</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
-<body>
+<body data-screen="map">
   <header>
     <div class="top">
       <h1>Find your Pint</h1>
       <div id="search">
         <form class="search-box" role="search">
           <button type="button" id="searchOpen" aria-label="Pub suchen" aria-expanded="false">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg>
           </button>
           <input type="text" id="searchInput" inputmode="search" enterkeyhint="search" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Pub oder Straße" aria-label="Pub oder Straße suchen">
           <button type="button" id="searchClose" aria-label="Suche schließen">×</button>
@@ -35,7 +35,7 @@
     <div class="controls" id="filters">
       <div class="seg" role="group" aria-label="Bier">
         <button data-mode="guinness" class="on">Guinness</button>
-        <button data-mode="cheapest">Billigstes Bier</button>
+        <button data-mode="cheapest">Billigstes</button>
       </div>
       <div class="seg" role="group" aria-label="Sortierung">
         <button data-sort="price" class="on">Preis</button>
@@ -48,17 +48,27 @@
     <!-- data-page gehört zum Knopf mit demselben data-view in der Menüleiste -->
     <div id="mapwrap" data-page="map">
       <div id="map"></div>
-      <button id="locate" type="button">Mein Standort</button>
     </div>
-    <section id="panel" data-page="map">
-      <p id="status"></p>
-      <ol id="list"></ol>
+    <section id="panel" data-page="map" aria-labelledby="sheetTitle">
+      <button id="locate" type="button" class="round" aria-label="Mein Standort">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 3 10.5l7.5 3L13.5 21z"/></svg>
+      </button>
+      <!-- am Griff lässt sich die Liste hoch- und runterziehen -->
+      <div id="grip">
+        <button type="button" id="gripBar" aria-label="Liste ganz öffnen" aria-expanded="false"></button>
+        <h2 id="sheetTitle">Pubs in Dublin</h2>
+        <p id="status" class="meta" role="status"></p>
+      </div>
+      <div id="sheetBody">
+        <p id="legend" class="meta"></p>
+        <ol id="list"></ol>
+      </div>
     </section>
 
     <section class="page" data-page="visited" hidden>
       <h2>Besuchte Pubs</h2>
       <p id="visitedStatus" class="meta"></p>
-      <ol id="visitedList"></ol>
+      <ol id="visitedList" class="card list"></ol>
     </section>
 
     <section class="page" data-page="hall" hidden>
@@ -78,7 +88,7 @@
       <div class="who">
         <div id="avatar" class="avatar"></div>
         <h2 id="profileName"></h2>
-        <button id="profileEdit" type="button"></button>
+        <button id="profileEdit" type="button" class="pill"></button>
       </div>
 
       <div class="card rank">
@@ -110,6 +120,7 @@
       </div>
       <form id="settingsForm">
         <h3>Beim Start anzeigen</h3>
+        <div class="card">
         <label class="field">Bier
           <select name="mode">
             <option value="guinness">Guinness</option>
@@ -122,15 +133,18 @@
             <option value="near">Nähe</option>
           </select>
         </label>
+        </div>
         <h3>Preisgrenzen pro Pint</h3>
+        <div class="card">
         <label class="field"><span class="good">Günstig bis €</span><input name="good" inputmode="decimal" autocomplete="off"></label>
         <label class="field"><span class="mid">Mittel bis €</span><input name="mid" inputmode="decimal" autocomplete="off"></label>
         <p class="meta">Alles darüber gilt als <span class="bad">teuer</span>.</p>
+        </div>
         <p id="settingsMsg" role="status"></p>
       </form>
       <h3>Sicherung</h3>
       <p class="meta">Profil, Besuche, Preise und Hall of Fame liegen nur auf diesem Gerät. Speichere ab und zu eine Sicherung.</p>
-      <div class="backup">
+      <div class="card list backup">
         <button id="backupSave" type="button">Sicherung speichern</button>
         <button id="backupLoad" type="button">Sicherung laden</button>
         <button id="export" type="button">Als Text kopieren</button>
@@ -165,14 +179,21 @@
     </button>
   </nav>
 
-  <dialog id="detail">
+  <dialog id="detail" aria-labelledby="detailName">
+    <div class="bar">
+      <h2 id="detailName"></h2>
+      <button id="close" type="button" class="round" aria-label="Schließen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
     <div id="detailBody"></div>
     <section>
       <h3>Mein Besuch</h3>
-     <label class="switch">
-  <span>Besucht</span>
-  <input type="checkbox" id="visitedToggle" role="switch">
-</label>
+      <div class="card">
+      <label class="switch">
+        <span>Besucht</span>
+        <input type="checkbox" id="visitedToggle" role="switch">
+      </label>
       <form id="visitForm" hidden>
         <label class="rating">Besucht am <input type="date" id="visitDate"></label>
         <div class="rating"><span>Getrunkene Pints</span><span class="counter">
@@ -188,6 +209,7 @@
           <button id="removeVisit" type="button">Besuch entfernen</button></p>
       </form>
       <p id="visitError" role="alert"></p>
+      </div>
     </section>
     <form id="addForm">
       <h3>Preis eintragen</h3>
@@ -199,18 +221,18 @@
           <option>Anderes Bier</option>
         </select>
         <input name="price" inputmode="decimal" placeholder="€ pro Pint" aria-label="Preis pro Pint in Euro" required>
-        <button type="submit">Speichern</button>
+        <button type="submit" class="primary">Preis speichern</button>
       </div>
       <p id="formError" role="alert"></p>
     </form>
-    <button id="hallFromPub" type="button" class="primary">Pint in die Hall of Fame</button>
-    <button id="close" type="button">Schließen</button>
+    <button id="hallFromPub" type="button" class="secondary">Pint in die Hall of Fame</button>
+
   </dialog>
 
   <dialog id="hallDialog" aria-labelledby="hallTitle">
     <h2 id="hallTitle">Pint verewigen</h2>
     <form id="hallForm">
-      <button type="button" id="hallPick">Foto auswählen</button>
+      <button type="button" id="hallPick" class="secondary">Foto auswählen</button>
       <img id="hallPreview" alt="Vorschau deines Fotos" hidden>
       <input type="file" id="hallPhoto" accept="image/*" hidden>
       <label class="field">Pub
@@ -221,8 +243,8 @@
       <textarea id="hallText" rows="4" maxlength="500" placeholder="Was macht dieses Pint legendär?" aria-label="Beschreibung"></textarea>
       <p id="hallError" role="alert"></p>
       <button type="submit" class="primary">Speichern</button>
-      <button type="button" id="hallDelete" hidden>Eintrag löschen</button>
-      <button type="button" id="hallCancel">Abbrechen</button>
+      <button type="button" id="hallDelete" class="secondary danger" hidden>Eintrag löschen</button>
+      <button type="button" id="hallCancel" class="secondary">Abbrechen</button>
     </form>
   </dialog>
 
@@ -231,8 +253,8 @@
     <form id="profileForm">
       <div class="who">
         <div id="profilePreview" class="avatar"></div>
-        <button type="button" id="profilePick">Foto auswählen</button>
-        <button type="button" id="profileNoPhoto" hidden>Foto entfernen</button>
+        <button type="button" id="profilePick" class="pill">Foto auswählen</button>
+        <button type="button" id="profileNoPhoto" class="pill" hidden>Foto entfernen</button>
       </div>
       <input type="file" id="profilePhoto" accept="image/*" hidden>
       <label class="field">Nutzername
@@ -240,13 +262,13 @@
       </label>
       <p id="profileError" role="alert"></p>
       <button type="submit" class="primary">Speichern</button>
-      <button type="button" id="profileCancel">Abbrechen</button>
+      <button type="button" id="profileCancel" class="secondary">Abbrechen</button>
     </form>
   </dialog>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="pubs.js"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

@@ -38,6 +38,8 @@ const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const euro = (n) => "€" + n.toFixed(2).replace(".", ",");
 const ageDays = (iso) => Math.max(0, Math.floor((Date.now() - new Date(iso + "T12:00:00")) / 864e5));
+const ageText = (days) => (days === 0 ? "heute" : days === 1 ? "gestern" : `vor ${days} Tagen`);
+const ageShort = (days) => (days < 365 ? `${Math.floor(days / 30)} Mon. alt` : `${Math.floor(days / 365)} J. alt`);
 const dateDe = (iso) => iso.split("-").reverse().join(".");
 const priceClass = (p) => (p <= settings.good ? "good" : p <= settings.mid ? "mid" : "bad");
 const parsePrice = (s) => Math.round(parseFloat(s.replace(",", ".").replace("€", "")) * 100) / 100;
@@ -176,7 +178,69 @@ function visited() {
     .sort((a, b) => (b.score || 0) - (a.score || 0) || b.visit.date.localeCompare(a.visit.date));
 }
 
-const map = L.map("map", { preferCanvas: true }).setView([53.3455, -6.2655], 14);
+/* ---------- Listenblatt über der Karte ----------
+   drei Höhen: peek = nur Titel, half = halb offen, full = bis unter die Kopfzeile */
+const SHEET = ["peek", "half", "full"];
+const wide = matchMedia("(min-width: 800px)"); // dort steht die Liste fest neben der Karte
+let sheet = "half";
+
+function sheetHeight(state) {
+  const room = $("main").clientHeight;
+  if (state === "peek") return $("#grip").offsetHeight;
+  return state === "half" ? Math.round(room * 0.45) : room - $("header").offsetHeight;
+}
+function setSheet(state) {
+  sheet = state;
+  $("main").dataset.sheet = state;
+  $("main").style.setProperty("--sheet", `${sheetHeight(state)}px`);
+  $("#gripBar").setAttribute("aria-expanded", String(state === "full"));
+}
+
+let drag = null; // { y, height, moved }, solange der Finger auf dem Griff liegt
+$("#grip").addEventListener("pointerdown", (e) => {
+  if (wide.matches) return;
+  drag = { y: e.clientY, height: $("#panel").offsetHeight, moved: false };
+  e.currentTarget.setPointerCapture(e.pointerId);
+});
+$("#grip").addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const up = drag.y - e.clientY;
+  if (Math.abs(up) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  $("main").classList.add("dragging");
+  const height = Math.min(sheetHeight("full"), Math.max(sheetHeight("peek"), drag.height + up));
+  $("main").style.setProperty("--sheet", `${height}px`);
+});
+function endDrag(e) {
+  if (!drag) return;
+  const { height, moved } = drag;
+  const up = drag.y - e.clientY;
+  drag = null;
+  $("main").classList.remove("dragging");
+  const step = SHEET.indexOf(sheet);
+  if (!moved) return setSheet(sheet === "half" ? "full" : "half"); // nur angetippt
+  /* zur nächsten Höhe einrasten, ein kurzer Wisch reicht für eine Stufe */
+  const nearest = SHEET.reduce((a, b) => (Math.abs(sheetHeight(b) - height - up) < Math.abs(sheetHeight(a) - height - up) ? b : a));
+  if (nearest === sheet && Math.abs(up) > 40) setSheet(SHEET[Math.min(2, Math.max(0, step + Math.sign(up)))]);
+  else setSheet(nearest);
+}
+$("#grip").addEventListener("pointerup", endDrag);
+$("#grip").addEventListener("pointercancel", endDrag);
+/* Tastatur: Enter oder Leertaste auf dem Griff, detail ist nur dort 0 */
+$("#gripBar").addEventListener("click", (e) => { if (e.detail === 0) setSheet(sheet === "half" ? "full" : "half"); });
+addEventListener("resize", () => { if (view === "map") setSheet(sheet); });
+
+/* tolerance: kleine Punkte lassen sich auch knapp daneben noch antippen */
+const map = L.map("map", { renderer: L.canvas({ tolerance: 8 }) });
+map.attributionControl.setPrefix(false).setPosition("bottomleft");
+
+/* Zeigt einen Ort in der Mitte des freien Kartenteils zwischen Kopfzeile und Liste */
+function showOnMap(latlng, zoom) {
+  const hidden = wide.matches ? 0 : (sheetHeight("half") - $("header").offsetHeight) / 2;
+  map.setView(map.unproject(map.project(latlng, zoom).add([0, hidden]), zoom), zoom);
+}
+setSheet(sheet);
+showOnMap([53.3455, -6.2655], 14);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -187,14 +251,32 @@ let me = null;
 
 function addMarker(pub, label, classes, rank) {
   const icon = L.divIcon({ className: "marker", iconSize: [0, 0], html: `<span class="${classes}">${label}</span>` });
-  L.marker([pub.lat, pub.lon], { icon, title: pub.name, zIndexOffset: rank })
+  const marker = L.marker([pub.lat, pub.lon], { icon, title: pub.name, zIndexOffset: rank })
     .on("click", () => openDetail(pub.id))
     .addTo(markers);
+  /* für die Vorlesefunktion, sonst hört man nur den Preis */
+  marker.getElement().setAttribute("aria-label", `${pub.name}, ${label}`);
+}
+function addDot(pub, style) {
+  L.circleMarker([pub.lat, pub.lon], style).on("click", () => openDetail(pub.id)).addTo(dots);
+}
+
+/* Farben aus style.css, damit die Karte beim Umfärben mitgeht */
+const cssColor = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+/* Eine Listenzeile: Kreis links, Name und Zusatz in der Mitte, Wert rechts */
+const initial = (name) => [...name.replace(/^the\s+/i, "")][0].toUpperCase();
+function row(pub, { lead, seen = false, tags = "", meta, value, valueClass = "", sub = "" }) {
+  return `
+    <li><button type="button" class="item" data-id="${esc(pub.id)}">
+      <span class="lead${seen ? " seen" : ""}">${esc(lead)}</span>
+      <span class="name"><strong>${esc(pub.name)}</strong>${tags}</span>
+      <span class="price ${valueClass}">${esc(value)}${sub ? `<small>${esc(sub)}</small>` : ""}</span>
+      <span class="meta">${esc(meta)}</span>
+    </button></li>`;
 }
 
 function render() {
-  dots.clearLayers();
-  markers.clearLayers();
   const count = Object.keys(visits).length;
   $("#visitCount").textContent = count ? ` (${count})` : "";
   renderPrices();
@@ -202,42 +284,63 @@ function render() {
   renderProfile();
 }
 
-function renderPrices() {
-  const rows = ranked();
-  const priced = new Set(rows.map((r) => r.pub.id));
-  const min = rows.length ? Math.min(...rows.map((r) => r.offer.price)) : 0;
+/* Ab dieser Zoomstufe steht jeder Preis auf der Karte. Weiter draußen würden sich
+   die Schilder verdecken, dort sind mittlere und teure Pubs nur farbige Punkte. */
+const LABEL_ZOOM = 15;
+let allLabels = false;
 
-  /* Akzentfarbe aus style.css, damit die Punkte beim Umfärben mitgehen */
-  const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-  PUBS.filter((p) => !priced.has(p.id)).forEach((p) => {
-    const style = visits[p.id]
-      ? { radius: 7, color: "#fff", weight: 2, fillColor: accent, fillOpacity: 1 }
-      : { radius: 5, color: "#5f7367", weight: 1, fillOpacity: 0.6 };
-    L.circleMarker([p.lat, p.lon], style).on("click", () => openDetail(p.id)).addTo(dots);
-  });
+function renderMarkers(rows) {
+  dots.clearLayers();
+  markers.clearLayers();
+  allLabels = map.getZoom() >= LABEL_ZOOM;
+  const priced = new Set(rows.map((r) => r.pub.id));
+  const accent = cssColor("--accent");
+  const muted = cssColor("--muted");
+  PUBS.filter((p) => !priced.has(p.id)).forEach((p) => addDot(p, visits[p.id]
+    ? { radius: 7, color: "#fff", weight: 2, fillColor: accent, fillOpacity: 1 }
+    : { radius: 4, color: muted, weight: 0, fillOpacity: 0.55 }));
 
   rows.forEach(({ pub, offer }) => {
+    const level = priceClass(offer.price);
+    const seen = Boolean(visits[pub.id]);
+    if (!allLabels && level !== "good" && !seen && !offer.mine) {
+      addDot(pub, { radius: 6, color: cssColor("--card"), weight: 1, fillColor: cssColor(`--${level}`), fillOpacity: 1 });
+      return;
+    }
     const stale = ageDays(offer.date) > OLD_DAYS ? " stale" : "";
-    const seen = visits[pub.id] ? " visited" : "";
-    addMarker(pub, (seen ? "✓ " : "") + euro(offer.price), priceClass(offer.price) + stale + seen, Math.round((20 - offer.price) * 100));
+    addMarker(pub, (seen ? "✓ " : "") + euro(offer.price), level + stale + (seen ? " visited" : ""), Math.round((20 - offer.price) * 100));
   });
+}
+map.on("zoomend", () => { if (map.getZoom() >= LABEL_ZOOM !== allLabels) renderMarkers(ranked()); });
 
-  $("#status").textContent =
-    `${rows.length} Pubs mit Preis, ${PUBS.length - rows.length} ohne (Punkte). Gestrichelt = Meldung älter als ${OLD_DAYS} Tage. Hervorgehoben = besucht.`;
+/* Zeile unter dem Listentitel: Hinweis zum Standort, sonst die Anzahl */
+let notice = "";
+function showStatus() {
+  const count = PUBS.filter((p) => best(p)).length;
+  $("#status").textContent = notice || `${count} mit Preis · ${PUBS.length - count} ohne`;
+  if (view === "map" && sheet === "peek") setSheet(sheet); // längerer Text braucht mehr Höhe
+}
 
+function renderPrices() {
+  const rows = ranked();
+  const min = rows.length ? Math.min(...rows.map((r) => r.offer.price)) : 0;
+  renderMarkers(rows);
+  showStatus();
   $("#list").innerHTML = rows.map(({ pub, offer, dist }) => {
     const visit = visits[pub.id];
     const note = visit ? score(visit) : null;
-    return `
-    <li><button class="item" data-id="${esc(pub.id)}">
-      <span><strong>${esc(pub.name)}</strong>
-        ${offer.price === min ? '<span class="tag best">Bestpreis</span>' : ""}
-        ${visit ? `<span class="tag seen">✓ besucht${note ? ` · ${num(note)} ★` : ""}</span>` : ""}
-        ${offer.mine ? '<span class="tag own">dein Preis</span>' : ""}
-        ${ageDays(offer.date) > OLD_DAYS ? '<span class="tag old">alt</span>' : ""}</span>
-      <span class="price ${priceClass(offer.price)}">${euro(offer.price)}<small>${esc(offer.beer)}</small></span>
-      <span class="meta">${esc(pub.address || "")}${walk(dist)}</span>
-    </button></li>`;
+    return row(pub, {
+      lead: visit ? "✓" : initial(pub.name),
+      seen: Boolean(visit),
+      tags: (offer.price === min ? ' <span class="tag best">Bestpreis</span>' : "")
+        + (note ? ` <span class="tag own">${num(note)} ★</span>` : "")
+        + (offer.mine ? ' <span class="tag own">dein Preis</span>' : "")
+        + (ageDays(offer.date) > OLD_DAYS ? ` <span class="tag old">${ageShort(ageDays(offer.date))}</span>` : ""),
+      meta: (pub.address || "") + walk(dist),
+      value: euro(offer.price),
+      valueClass: priceClass(offer.price),
+      sub: offer.beer,
+    });
   }).join("");
 }
 
@@ -250,12 +353,14 @@ function renderVisited() {
     ? `${rows.length} ${rows.length === 1 ? "Pub" : "Pubs"} besucht${avg ? ` · im Schnitt ${num(avg)} ★` : ""}. Beste Bewertung zuerst.`
     : "Noch kein Pub besucht. Tippe auf der Karte auf einen Pub und markiere ihn als besucht.";
 
-  $("#visitedList").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => `
-    <li><button class="item" data-id="${esc(pub.id)}">
-      <span><strong>${i + 1}. ${esc(pub.name)}</strong></span>
-      <span class="price stars">${s ? `${num(s)} ★` : "–"}<small>${esc(dateDe(visit.date))}</small></span>
-      <span class="meta">${visit.note ? esc(visit.note) : esc(pub.address || "")}${walk(dist)}</span>
-    </button></li>`).join("");
+  $("#visitedList").innerHTML = rows.map(({ pub, visit, score: s, dist }, i) => row(pub, {
+    lead: i + 1,
+    seen: true,
+    meta: (visit.note || pub.address || "") + walk(dist),
+    value: s ? `${num(s)} ★` : "–",
+    valueClass: "stars",
+    sub: dateDe(visit.date),
+  })).join("");
 }
 
 /* ---------- Mein Besuch ---------- */
@@ -366,19 +471,19 @@ function openDetail(id) {
   const list = offers(pub);
   const current = best(pub);
   const saving = current ? DUBLIN_AVG - current.price : 0;
+  $("#detailName").textContent = pub.name;
   $("#detailBody").innerHTML = `
-    <h2>${esc(pub.name)}</h2>
     <p class="meta">${esc(pub.address || "Adresse nicht hinterlegt")}${walk(distance(pub))}</p>
-    ${saving > 0 ? `<p class="good">${euro(saving)} unter dem Dublin-Schnitt (${euro(DUBLIN_AVG)})</p>` : ""}
+    ${saving > 0 ? `<p class="saving ${priceClass(current.price) === "good" ? "good" : "meta"}">${euro(saving)} unter dem Dublin-Schnitt (${euro(DUBLIN_AVG)})</p>` : ""}
     <h3>Preise im Vergleich</h3>
-    ${list.length ? list.map((o) => `
+    <div class="card">${list.length ? list.map((o) => `
       <div class="offer${o.replaced ? " replaced" : ""}">
-        <span>${esc(o.beer)}<br><span class="meta">${esc(o.source)} · ${esc(dateDe(o.date))} · vor ${ageDays(o.date)} Tagen${o.verified ? " · verifiziert" : ""}</span>
+        <span>${esc(o.beer)}<br><span class="meta">${esc(o.source)} · ${esc(dateDe(o.date))} · ${ageText(ageDays(o.date))}${o.verified ? " · verifiziert" : ""}</span>
         ${o.mine ? `<button type="button" data-del="${esc(o.ts)}">löschen</button>` : ""}</span>
         <b class="${priceClass(o.price)}">${euro(o.price)}</b>
-      </div>`).join("") : '<p class="meta">Noch kein Preis. Trag den ersten ein.</p>'}
+      </div>`).join("") : '<p class="meta">Noch kein Preis. Trag den ersten ein.</p>'}</div>
     ${pub.note ? `<p class="note">${esc(pub.note)}</p>` : ""}
-    <a class="route" target="_blank" rel="noopener"
+    <a class="secondary" target="_blank" rel="noopener"
        href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=${encodeURIComponent(pub.name + ", " + (pub.address || "") + " Dublin")}">Route in Google Maps</a>`;
   $("#formError").textContent = "";
   renderVisit();
@@ -418,7 +523,7 @@ $("#list").addEventListener("click", (e) => {
   const item = e.target.closest(".item");
   if (!item) return;
   const pub = PUBS.find((p) => p.id === item.dataset.id);
-  map.setView([pub.lat, pub.lon], 16);
+  showOnMap([pub.lat, pub.lon], 16);
   openDetail(pub.id);
 });
 
@@ -431,11 +536,16 @@ $("#close").addEventListener("click", () => $("#detail").close());
 $("#detail").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 function setActive(attr, value) {
-  document.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle("on", b.dataset[attr] === value));
+  document.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+    const on = b.dataset[attr] === value;
+    b.classList.toggle("on", on);
+    if (attr !== "view") b.setAttribute("aria-pressed", String(on)); // Filter: aktiver Knopf ist hörbar
+  });
 }
 /* Menüleiste: zeigt nur die Bereiche, deren data-page zur Ansicht passt */
 function showView(name) {
   view = name;
+  document.body.dataset.screen = view; // style.css legt die Kopfzeile nur auf der Karte darüber
   /* die Einstellungen haben keinen eigenen Knopf unten, sie gehören zum Profil */
   const tab = view === "settings" ? "profile" : view;
   setActive("view", tab);
@@ -446,17 +556,22 @@ function showView(name) {
   document.querySelectorAll("[data-page]").forEach((p) => { p.hidden = p.dataset.page !== view; });
   $("#filters").hidden = view !== "map";
   /* Leaflet misst die Karte neu, solange sie versteckt war, kannte es ihre Größe nicht */
-  if (view === "map") map.invalidateSize();
+  if (view === "map") {
+    setSheet(sheet);
+    map.invalidateSize();
+  }
 }
 document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
 document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
   mode = b.dataset.mode;
+  if (!watching) notice = "";
   setActive("mode", mode);
   render();
 }));
 document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
   sort = b.dataset.sort;
   setActive("sort", sort);
+  if (!watching) notice = "";
   if (sort === "near" && !position) locate(false);
   render();
 }));
@@ -466,24 +581,35 @@ let centerNext = false;
 function locate(center) {
   centerNext = center;
   if (watching) {
-    if (center && position) map.setView(position, 16);
+    if (center && position) showOnMap(position, 16);
     return;
   }
   watching = true;
+  if (!position) notice = "Standort wird gesucht …";
+  showStatus();
   map.locate({ watch: true, enableHighAccuracy: true });
 }
 map.on("locationfound", (e) => {
   const first = !position;
   position = e.latlng;
+  notice = "";
   if (!me) me = L.circleMarker(position, { radius: 8, color: "#fff", weight: 3, fillColor: "#1a73e8", fillOpacity: 1 }).addTo(map);
   me.setLatLng(position);
-  if (centerNext) { map.setView(position, 16); centerNext = false; }
+  if (centerNext) { showOnMap(position, 16); centerNext = false; }
   if (first || sort === "near") render();
 });
-map.on("locationerror", () => {
+map.on("locationerror", (e) => {
   map.stopLocate();
   watching = false;
-  $("#status").textContent = "Standort nicht verfügbar. Erlaube den Zugriff in den Browser-Einstellungen.";
+  centerNext = false;
+  if (position) return; // der letzte bekannte Standort gilt weiter
+  notice = e.code === 1
+    ? "Kein Standort. Am iPhone erlaubst du ihn unter Einstellungen › Datenschutz & Sicherheit › Ortungsdienste › Safari-Websites."
+    : "Kein Standort gefunden. Versuch es gleich noch einmal.";
+  /* ohne Standort ist die Liste nach Preis sortiert, dann soll auch „Preis“ markiert sein */
+  sort = "price";
+  setActive("sort", sort);
+  render();
 });
 $("#locate").addEventListener("click", () => locate(true));
 
@@ -545,7 +671,7 @@ $("#backupFile").addEventListener("change", async (e) => {
   say(saved ? "Sicherung geladen." : "Geladen, aber Speichern nicht möglich (privater Modus?).");
 });
 
-$("#export").addEventListener("click", async (e) => {
+$("#export").addEventListener("click", async () => {
   const name = (id) => PUBS.find((p) => p.id === id)?.name || id;
   const lines = [
     ...own.map((o) => `Preis; ${name(o.pub)}; ${o.beer}; ${euro(o.price)}; ${dateDe(o.date)}`),
@@ -556,15 +682,16 @@ $("#export").addEventListener("click", async (e) => {
     ...hall.map((p) => ["Hall of Fame", name(p.pub), dateDe(p.date), p.text.replace(/\s+/g, " ")].filter(Boolean).join("; ")),
   ];
   try {
-    if (!lines.length) { e.target.textContent = "Noch keine eigenen Einträge"; return; }
+    if (!lines.length) return say("Noch keine eigenen Einträge.");
     await navigator.clipboard.writeText(lines.join("\n"));
-    e.target.textContent = "Kopiert";
-  } catch { e.target.textContent = "Kopieren nicht möglich"; }
+    say("Kopiert.");
+  } catch { say("Kopieren nicht möglich."); }
 });
 
 /* macht die App installierbar und startet sie auch ohne Netz */
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
+$("#legend").textContent = `Gestrichelt: Preis älter als ${OLD_DAYS} Tage · Grün gefüllt: besucht · Graue Punkte: kein Preis · Farbige Punkte: Preis beim Heranzoomen`;
 render();
 
 /* ---------- Suche ---------- */
@@ -596,15 +723,15 @@ function showHits(query, box) {
   box.hidden = plain(query).length < 2;
   box.innerHTML = findPubs(query).map((pub) => {
     const offer = best(pub);
-    return `
-    <li><button type="button" class="item" data-id="${esc(pub.id)}">
-      <strong>${visits[pub.id] ? "✓ " : ""}${esc(pub.name)}</strong>
-      <span class="price ${offer ? priceClass(offer.price) : ""}">${offer ? euro(offer.price) : "–"}</span>
-      <span class="meta">${esc(pub.address || "Adresse nicht hinterlegt")}${walk(distance(pub))}</span>
-    </button></li>`;
+    return row(pub, {
+      lead: visits[pub.id] ? "✓" : initial(pub.name),
+      seen: Boolean(visits[pub.id]),
+      meta: (pub.address || "Adresse nicht hinterlegt") + walk(distance(pub)),
+      value: offer ? euro(offer.price) : "–",
+      valueClass: offer ? priceClass(offer.price) : "",
+    });
   }).join("") || '<li class="empty meta">Kein Pub gefunden.</li>';
 }
-
 function setSearch(open) {
   $("#search").classList.toggle("open", open);
   $("#searchOpen").setAttribute("aria-expanded", String(open));
@@ -634,8 +761,9 @@ $("#searchResults").addEventListener("click", (e) => {
   showView("map");
   /* Ring, damit man den Pub nach dem Schließen auf der Karte wiederfindet */
   ring?.remove();
-  ring = L.circleMarker([pub.lat, pub.lon], { radius: 22, color: "#023240", weight: 4, fill: false, interactive: false }).addTo(map);
-  map.setView([pub.lat, pub.lon], 17);
+  ring = L.circleMarker([pub.lat, pub.lon], { radius: 24, color: cssColor("--accent"), weight: 3, fill: false, interactive: false }).addTo(map);
+  setSheet("half");
+  showOnMap([pub.lat, pub.lon], 17);
   openDetail(pub.id);
 });
 /* Tippen außerhalb schließt die Suche */
@@ -682,7 +810,7 @@ function renderHall() {
         <button type="button" class="pub" data-id="${esc(p.pub)}">${name}</button>
         <p class="meta">${esc(dateDe(p.date))}</p>
         ${p.text ? `<p class="text">${esc(p.text)}</p>` : ""}
-        <button type="button" class="edit" data-edit="${esc(p.id)}">Bearbeiten</button>
+        <button type="button" class="edit pill" data-edit="${esc(p.id)}">Bearbeiten</button>
       </div>
     </li>`;
   }).join("");
