@@ -5,7 +5,7 @@
   --bg: #0b0f0e;          /* Hintergrund */
   --card: #ffffff12;      /* Karten und Listen: Milchglas ohne Unschärfe */
   --raised: #ffffff1c;    /* Eingabefelder und runde Knöpfe auf Karten */
-  --glass: #2b3733a6;     /* schwebende Glasflächen, die letzten zwei Zeichen sind die Deckkraft */
+  --glass: #2b373380;     /* schwebende Glasflächen, die letzten zwei Zeichen sind die Deckkraft */
   --edge: inset 0 0 0 1px #ffffff17, inset 0 1px 0 #ffffff24; /* Lichtkante am Glas */
   --solid: #1b2220;       /* Preisschilder auf der Karte, deckend */
   --text: #ffffff;
