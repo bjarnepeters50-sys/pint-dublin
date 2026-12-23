@@ -79,5 +79,16 @@ as $$ delete from auth.users where id = (select auth.uid()) $$;
 revoke all on function public.leave_friends() from public, anon;
 grant execute on function public.leave_friends() to authenticated;
 
+-- Hilfsfunktion von Supabase, die niemand von außen aufrufen muss
+do $$ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke all on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
+
+-- Sind alle Freunde drin, löscht diese Zeile den Code, dann kommt niemand Neues mehr rein:
+--   delete from private.invite;
+-- Danach diese Datei nicht noch mal ausführen, sonst entsteht ein neuer Code.
+
 -- Das ist der Code für deine Freunde:
 select code as einladungscode from private.invite;
