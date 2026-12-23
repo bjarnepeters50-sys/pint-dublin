@@ -5,8 +5,8 @@
    alles andere bleibt auf dem Handy. Wer was darf, regelt datenbank.sql.
    Beide Werte dürfen öffentlich sein. Den "Secret Key" hier NIE eintragen.
    Solange sie leer sind, zeigt die App keine Rangliste. */
-const SERVER = ""; // Project URL, muss auch in die CSP in index.html (connect-src)
-const SERVER_KEY = ""; // Publishable Key
+const SERVER = "https://aatqucreogvcnfqdqznf.supabase.co"; // Project URL, muss auch in die CSP in index.html (connect-src)
+const SERVER_KEY = "sb_publishable_wSi1H5Emg9FXCeigmTgNeA_mu9UVEVy"; // Publishable Key
 
 const FRIENDS = "pintkarte.friends.v1";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
