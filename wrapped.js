@@ -63,7 +63,7 @@ function awards(group) {
   const top = (value) => [...open].sort((a, b) => value(b) - value(a))[0];
   const perPub = (m) => (m.pubs ? m.pints / m.pubs : 0);
   const last = group[group.length - 1];
-  give(group[0], "Zapfsäule", pintsText(group[0].pints));
+  give(group[0], "Kneipenkrieger", pintsText(group[0].pints));
   if (last.pints < group[0].pints) give(last, last.pints ? "Fahrdienst" : "Leitungswasser", pintsText(last.pints));
   if (top((m) => m.pubs)?.pubs) give(top((m) => m.pubs), "Kompass ohne Norden", pubsText(top((m) => m.pubs).pubs));
   if (perPub(top(perPub) || {})) give(top(perPub), "Sitzfleisch", `${num(perPub(top(perPub)))} Pints pro Pub`);
