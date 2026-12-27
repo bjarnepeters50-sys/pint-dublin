@@ -8,12 +8,12 @@ const PROFILE = "pintkarte.profile.v1";
 const RANKS = [
   [0, "Wassertrinker"],
   [1, "Schaumschnupperer"],
-  [5, "Tresenlehrling"],
+  [5, "Sauflehrling"],
   [10, "Thekengeselle"],
   [20, "Guinness-Gelehrter"],
-  [35, "Zapfmeister"],
+  [35, "Tresenfrähse"],
   [50, "Großmeister des Gerstensafts"],
-  [75, "Kneipenlegende"],
+  [75, "Kneipenterrorist"],
 ];
 const CATEGORIES = [
   ["mood", "Stimmung"],
@@ -23,7 +23,7 @@ const CATEGORIES = [
 ];
 const DUBLIN_AVG = 7.0; // GetPint-Schnitt County Dublin, Stand 22.12.2026
 const OLD_DAYS = 120;
-const BEERS = ["Guinness", "Lager", "Cider", "Anderes Bier"]; // wie die Auswahl in index.html
+const BEERS = ["Guinness", "Lager", "Cider", "Internationales Bier"]; // wie die Auswahl in index.html
 const MAX_BACKUP_BYTES = 100_000_000; // mit Fotos aus der Hall of Fame
 const MAX_PRICES = 2000;
 const MAX_VISITS = 1000;
