@@ -195,7 +195,7 @@ function wrappedSlides(data) {
     const winners = group.filter((m) => m.pints === group[0].pints);
     const lead = group[0].pints - group[1].pints;
     const [first, second, third] = group;
-    add("teal", `<h2 class="title small">Der Tresen hat gezählt</h2>
+    add("teal", `<h2 class="title small">Die Fässer sind leer!</h2>
       <p>${winners.length > 1 ? `${winners.length} Leute teilen sich Platz 1. Das ruft nach einem Stechen.` : `@${esc(first.name)} gewinnt mit ${pintsText(lead)} Vorsprung. Die Leber gratuliert nicht.`}</p>`,
     [second, first, third].filter(Boolean).map((m) => `
       <div>${face(m)}<b class="who-name">@${esc(m.name)}</b><div class="beer" data-fill="${m.pints / first.pints}"><b>${m.pints}</b>${m.pints === 1 ? "Pint" : "Pints"}</div></div>`).join(""), "podium");
