@@ -135,17 +135,19 @@ function friendsChanged() {
 }
 
 /* ---------- Anzeige ---------- */
+/* Die Gruppe, meiste Pints zuerst. Die eigene Zeile zeigt immer den Stand vom Handy. */
+function friendRows() {
+  if (!friends.member) return [];
+  return [...friends.list.filter((m) => m.id !== friends.id), { id: friends.id, ...myStats() }]
+    .sort((a, b) => b.pints - a.pints || b.pubs - a.pubs || a.name.localeCompare(b.name));
+}
 function renderFriends() {
   $("#friends").hidden = !SERVER;
   if (!SERVER) return;
   $("#friendsIntro").hidden = Boolean(friends.member);
   $("#friendsLeave").hidden = !friends.member;
   $("#friendsMsg").textContent = friendsNote;
-  /* die eigene Zeile zeigt immer den Stand vom Handy */
-  const rows = friends.member
-    ? [...friends.list.filter((m) => m.id !== friends.id), { id: friends.id, ...myStats() }]
-      .sort((a, b) => b.pints - a.pints || b.pubs - a.pubs || a.name.localeCompare(b.name))
-    : [];
+  const rows = friendRows();
   $("#friendsList").innerHTML = rows.map((m) => {
     const place = rows.findIndex((r) => r.pints === m.pints) + 1; // gleich viele Pints, gleicher Platz
     return `

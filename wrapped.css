@@ -1,0 +1,111 @@
+/* ---------- Dublin Wrapped ----------
+   Grundfarben kommen aus style.css, hier stehen nur Schaum und Teal zusätzlich. */
+#wrapped, #wrappedCard { --foam: #f4ead6; --stout: #0b0f0e; --petrol: #023240; --teal: #0d6a72; --ink: #06222a; }
+
+/* Karte im Profil: unten Stout mit Schaum, solange noch gezapft wird */
+#wrappedCard { position: relative; overflow: hidden; background: var(--petrol); padding-bottom: 56px; }
+#wrappedCard::after { content: ""; position: absolute; inset: auto 0 0; height: 40px; background: var(--stout); border-top: 12px solid var(--foam); }
+#wrappedCard h3 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; color: inherit; }
+#wrappedCard p { font-size: 15px; color: #c5d3d6; }
+#wrappedCard.ready { background: var(--mid); color: var(--ink); padding-bottom: 16px; }
+#wrappedCard.ready::after { display: none; }
+#wrappedCard.ready p { color: inherit; }
+#wrappedShow { background: var(--ink); color: var(--text); box-shadow: none; }
+/* Punkt am Profil-Knopf, bis man einmal am Ende war */
+#menu .news::after { content: ""; position: absolute; top: 8px; left: calc(50% + 10px); width: 9px; height: 9px; border-radius: 50%; background: var(--mid); }
+
+/* ---------- Vollbild ---------- */
+#wrapped {
+  margin: 0 auto; width: 100%; max-width: 480px; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none;
+  padding: calc(12px + env(safe-area-inset-top)) 0 0; overflow: hidden;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#wrapped[open] { display: flex; flex-direction: column; }
+#wrapped::backdrop { background: var(--bg); }
+#wrapped.petrol { background: var(--petrol); }
+#wrapped.teal { background: var(--teal); }
+#wrapped.night { background: var(--stout); }
+#wrapped.sage { background: var(--accent); }
+#wrapped.amber { background: var(--mid); }
+#wrapped.coral { background: var(--bad); }
+#wrapped.mint { background: var(--good); }
+#wrapped:is(.sage, .amber, .coral, .mint) { color: var(--ink); }
+
+#wrappedBars { display: flex; gap: 4px; padding: 0 16px; }
+#wrappedBars i { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 30%, transparent); }
+#wrappedBars i::before { content: ""; display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: left; }
+#wrappedBars .done::before { transform: none; }
+#wrappedBars .now::before { transform: none; animation: run 8s linear; }
+#wrapped.slow .now::before { animation-duration: 14s; }
+#wrapped.hold .now::before { animation-play-state: paused; }
+@keyframes run { from { transform: scaleX(0); } }
+#wrappedClose { flex: none; align-self: flex-end; width: 44px; height: 44px; margin: 2px 8px 0; display: grid; place-items: center; }
+
+/* ---------- Seiten ---------- */
+#wrappedSlide {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 24px; cursor: pointer;
+  padding: 4px 24px calc(28px + env(safe-area-inset-bottom)); overflow: hidden;
+}
+#wrapped .text { flex: none; animation: rise .5s cubic-bezier(.3, .8, .3, 1); }
+#wrapped h2 { font-size: 26px; letter-spacing: -.02em; }
+#wrapped .text > p { margin-top: 12px; font-size: 17px; }
+#wrapped .title, #wrapped .text > .title { margin: 8px 0 14px; font-size: min(76px, 10dvh); line-height: .95; font-weight: 800; letter-spacing: -.05em; }
+#wrapped .title.small { font-size: min(60px, 8dvh); margin-top: 0; }
+#wrapped .text > .huge { margin: 0; font-size: min(210px, 25dvh); line-height: .95; font-weight: 800; letter-spacing: -.07em; white-space: nowrap; }
+#wrapped .text > .money { margin: 8px 0 0; font-size: min(116px, 15dvh); }
+#wrapped.night .huge { color: var(--mid); }
+#wrapped .mint { color: var(--good); }
+.pair { display: flex; gap: 28px; font-size: 17px; }
+.pair b { display: block; font-size: 34px; line-height: 1.2; letter-spacing: -.03em; }
+
+/* Bild unter dem Text, steigt von unten hoch wie ein Pint beim Zapfen */
+.fig { flex: 1; min-height: 0; animation: pour 1s cubic-bezier(.3, .8, .3, 1) both; }
+@keyframes pour { from { clip-path: inset(100% 0 0); } }
+.fig svg { display: block; width: 100%; height: 100%; stroke: none; overflow: visible; }
+.fig text { fill: currentColor; text-anchor: middle; }
+.fig > img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 28px; }
+#wrapped .fig { color: var(--ink); }
+#wrapped.petrol .fig { color: var(--text); }
+#wrapped.night .fig { color: var(--mid); }
+.fig .dim { opacity: .22; }
+.fig.one svg { width: 640%; } /* ein einzelnes Glas, groß am linken Rand */
+.fig.mat { display: grid; place-items: center; container-type: size; }
+.fig.mat svg { width: min(66cqw, 66cqh); height: min(66cqw, 66cqh); position: relative; }
+.fig.mat::before { content: ""; position: absolute; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); border-radius: 50%; background: var(--foam); box-shadow: inset 0 0 0 10px var(--foam), inset 0 0 0 13px var(--ink); }
+
+.fig.photos { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); gap: 10px; }
+.photos.n1 img { grid-area: 1 / 1 / 3 / 3; }
+.photos.n2 img, .photos.n3 img:first-child { grid-column: 1 / 3; }
+
+.fig.podium { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; text-align: center; }
+#wrapped .podium { color: var(--text); }
+.podium > div { height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.face { flex: none; width: 64px; height: 64px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: var(--accent); color: var(--ink); font-size: 28px; font-weight: 700; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.who-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.podium .who-name { flex: none; margin: 8px 0; font-size: 15px; }
+.beer { width: 100%; height: calc((100% - 104px) * var(--fill, 1)); min-height: 96px; padding-top: 10px; border-top: 22px solid var(--foam); border-radius: 12px 12px 6px 6px; background: var(--stout); font-size: 14px; }
+.beer b { display: block; font-size: 40px; line-height: 1; letter-spacing: -.04em; }
+
+.awards { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.awards li { padding: 12px 0; border-top: 2px solid var(--ink); }
+.awards li > span { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.awards li > span span:last-child { flex: none; }
+.awards b { display: block; font-size: 28px; line-height: 1.15; letter-spacing: -.03em; }
+
+/* Start: das Glas füllt die untere Hälfte */
+#wrapped.start #wrappedSlide { padding-bottom: 0; justify-content: space-between; }
+#wrapped .stout { flex: 0 1 52%; margin: 0 -24px; padding: 28px 24px calc(28px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; background: var(--stout); border-top: 72px solid var(--foam); border-radius: 36px 36px 0 0; animation: pour 1.2s cubic-bezier(.3, .8, .3, 1) both; }
+.lines { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+.hint { font-size: 15px; color: var(--muted); }
+
+/* Ende: Bilder zum Teilen */
+#wrapped.end #wrappedSlide { gap: 12px; cursor: auto; }
+.shares { flex: 1; min-height: 0; display: flex; justify-content: center; gap: 14px; }
+.shares > div { flex: 0 1 260px; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.shares img { display: block; min-height: 0; max-width: 100%; margin: 0 auto; object-fit: contain; border-radius: 16px; }
+.shares .primary { flex: none; padding-inline: 8px; }
+#wrappedMsg { text-align: center; font-size: 14px; }
+#wrappedMsg:empty { display: none; }
+.again { flex: none; min-height: 44px; font-size: 15px; color: #c3ccc8; }
